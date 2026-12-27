@@ -142,6 +142,9 @@ nav .on{color:var(--act)}nav .add{width:54px;height:54px;border-radius:27px;back
 /* sheet */
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:620px;max-height:94%;background:var(--bg);color:var(--ink);border-radius:20px 20px 0 0;overflow-y:auto}
 dialog::backdrop{background:#0007}
+#dlg{overflow-x:hidden}#dlg form,.fl{grid-template-columns:minmax(0,1fr)}#dlg :is(input,select,textarea){min-width:0;max-width:100%}
+/* iPhone gives date and time fields a width of their own, wider than the sheet */
+@supports (-webkit-touch-callout:none){#dlg input:is([type=date],[type=time]){-webkit-appearance:none;appearance:none;display:block;text-align:left}#dlg input::-webkit-date-and-time-value{text-align:left;margin:0}}
 dialog form{padding:0 16px 20px;display:grid;gap:12px}
 .sh{display:flex;align-items:center;gap:8px;position:sticky;top:0;background:var(--bg);padding:12px 0 8px;z-index:2}.sh h2{flex:1;font-size:18px;margin:0;font-weight:800;text-align:center}
 .sh .seg{flex:1;padding:0}.sh>button{min-width:64px;min-height:44px;font-weight:700}
@@ -149,6 +152,8 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:12px}
 .fl{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--sub)}.fl>*{color:var(--ink);font-weight:500}
 .two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}.lr{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:700}
 .big{font-size:19px!important;font-weight:700}.err{color:var(--sun);font-size:14px;margin:0;font-weight:700}.inf{font-size:13px;color:var(--sub);margin:0}
+#dlg[data-k=task] .chips{gap:6px}@media(max-width:350px){#dlg[data-k=task] .chips button{padding-inline:11px}#dlg[data-k=task] form{padding-inline:14px!important}}
+#dlg[data-k=task] form{gap:9px;padding:0 20px 12px}#dlg[data-k=task] :is(input,select){min-height:42px;padding-block:6px}#dlg[data-k=task] .sh{padding:8px 0 4px}#dlg[data-k=task] textarea{min-height:0;height:64px}
 #toast{position:absolute;bottom:84px;left:16px;right:16px;margin:auto;max-width:420px;background:#2b3236;color:#fff;border-radius:12px;padding:6px 8px 6px 16px;display:flex;align-items:center;min-height:48px;z-index:5;font-size:14px}#toast span{flex:1}#toast button{color:#8fe3f3;font-weight:800;min-height:40px;padding:0 10px}
 @keyframes sl{from{transform:translateX(var(--fx));opacity:.3}}#grid.sl,#tg.sl{animation:sl .2s ease-out}
 #dv,#side,#sidet,.add span{display:none}
@@ -178,7 +183,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:12px}
 [data-desk] #dseg{width:360px;padding-left:24px}[data-desk] .jw{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));align-items:start;padding:0 24px;gap:18px}[data-desk] .jw>:is(.jm,.dr,.btn){grid-column:1/-1}[data-desk] .mz{height:240px}
 [data-desk] #dbody[data-m=note]{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;padding:0 24px;align-content:start}[data-desk] #dbody[data-m=note]>:is(div,.emp){grid-column:1/-1;padding-inline:0!important}[data-desk] #dbody[data-m=note]>div .btn{width:auto!important;padding:0 28px}[data-desk] #dbody[data-m=note] .nt{border:1px solid var(--line);border-radius:14px;height:100%;display:flex;flex-direction:column;justify-content:flex-start}[data-desk] #dbody[data-m=note] .nt p{white-space:pre-line;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4}
 [data-desk] #mbody{width:100%;max-width:760px;margin:0 auto}
-[data-desk] dialog#dlg{margin:auto;border-radius:20px;max-width:560px;max-height:88%;box-shadow:0 20px 60px #0004}[data-desk] dialog#dlg[data-k=task]{max-width:400px;max-height:96%}[data-desk] [data-k=task] form{gap:9px;padding-bottom:12px}[data-desk] [data-k=task] :is(input,select){min-height:40px;padding-block:6px}[data-desk] [data-k=task] .sh{padding:8px 0 4px}[data-desk] [data-k=task] textarea{min-height:0;height:64px}#sidet .nd{color:var(--sub)}#tgai .t em{font-style:normal;font-weight:500}[data-desk] #toast{bottom:24px}[data-desk] #gate{padding-inline:max(24px,calc(50% - 280px))}
+[data-desk] dialog#dlg{margin:auto;border-radius:20px;max-width:560px;max-height:88%;box-shadow:0 20px 60px #0004}[data-desk] dialog#dlg[data-k=task]{max-width:400px;max-height:96%}#sidet .nd{color:var(--sub)}#tgai .t em{font-style:normal;font-weight:500}[data-desk] #toast{bottom:24px}[data-desk] #gate{padding-inline:max(24px,calc(50% - 280px))}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #gate{position:absolute;inset:0;z-index:4;background:var(--bg);overflow-y:auto;padding:12vh 24px 32px;display:grid;gap:16px;align-content:start}#gate h1{font-size:34px;line-height:1.1;margin:0;color:var(--act)}#gate p,#gate ol{margin:0}#gate ol{padding-left:1.4em}#gate code{background:var(--soft);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere;user-select:all}#gate .btn{min-height:54px;font-size:17px}
 </style></head><body>
