@@ -6,7 +6,7 @@ const first=(k,n=0)=>{const d=D(k);return key(new Date(d.getFullYear(),d.getMont
 const jd=k=>{const d=D(k);return`${d.getMonth()+1}月${d.getDate()}日(${W[d.getDay()]})`};
 const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone,GC='Google Calendar',PAL=['#12879f','#d9566b','#5a7fd6','#3f9a63','#c97a1e','#8a62c4','#c2508f','#5d7280','#a3862a','#2f8fd0'],TH=['#12879f','#d9566b','#3f6fcf','#36855a','#b8651a','#7a55b8','#46535b','#a04f33','#6b6f33','#7a5c43','#557260','#8c6717'];
 // ---- state
-let tab='cal',sel=now(),strip,P=0,cals=[],evs={},roles={},win='',mcp=null,db=null,uid=null,tasks=[],diary={},notes=[],lists=['マイタスク'],tl='',dm='diary',showDone=false,prefs={},prefsOk=false,dbState='wait',calErr='',syncAt=0,sheet=null;
+let tab='cal',sel=now(),strip,P=0,cals=[],evs={},roles={},win='',mcp=null,db=null,uid=null,tasks=[],diary={},stamps={},notes=[],lists=['マイタスク'],tl='',dm='diary',showDone=false,prefs={},prefsOk=false,dbState='wait',calErr='',syncAt=0,sheet=null;
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('prefs')||'{}'))}catch{}
 const ws=()=>prefs.weekStart?1:0,wk0=k=>plus(k,-((D(k).getDay()-ws()+7)%7));
 strip=wk0(sel);
@@ -24,6 +24,7 @@ function bars(w){
  for(const t of tasks)if(t.due>=w&&t.due<=end&&!t.done)it.push({a:t.due,b:t.due,s:9e15,t});
  it.sort((x,y)=>(!!y.m-!!x.m)||(!!y.ad-!!x.ad)||x.s-y.s);
  const lane=[],use=Array.from({length:7},()=>[]);let h='';
+ for(let n=0;n<7;n++){const k=plus(w,n),s=stamps[k];if(!s)continue;(lane[0]??=[])[n]=1;(lane[1]??=[])[n]=1;h+=`<span class="st" style="left:calc(${n/7*100}% + 1px);width:calc(${100/7}% - 3px)">${s.map(STAMP.svg).join('')}</span>`}
  for(const x of it){const i=dif(w,x.a),j=dif(w,x.b);let l=0;while(lane[l]&&lane[l].some((v,n)=>v&&n>=i&&n<=j))l++;
   lane[l]??=[];for(let n=i;n<=j;n++){lane[l][n]=1;use[n].push(l)}
   h+=`<span class="c ${x.t?'t':x.ad||x.m?'f':''} ${x.e?.no?'x':''}" data-l="${l}" style="--k:${x.e?colr(x.e.cal):''};left:calc(${i/7*100}% + 1px);width:calc(${(j-i+1)/7*100}% - 3px);top:${24+l*17}px">${esc(x.e?x.e.title:x.t.title)}</span>`}
@@ -31,7 +32,7 @@ function bars(w){
 // Month view: one long scroller of weeks (#mon). #wks is only for the 2-week view and the animation between the two.
 const MW=521;let org='',on=0,mtop=null,filled=new Map(),mt=0;
 const RH=()=>avail()/6,mon=()=>$('mon');
-const wkHtml=w=>{const b=bars(w),t=now();return`<div class="days">${[0,1,2,3,4,5,6].map(n=>{const k=plus(w,n),g=D(k).getDay(),ho=hol(k),d=D(k).getDate();return`<button class="d${k.slice(0,7)!==sel.slice(0,7)?' out':''}${k===sel?' sel':''}${k===t?' tdy':''}" data-a="pick" data-v="${k}" aria-label="${jd(k)} ${ho} ${b.use[n].length}件"><b class="${g===0||ho?'sun':g===6?'sat':''}">${d===1?D(k).getMonth()+1+'/1':d}</b><i class="${diary[k]?'dy':''}" data-u="${b.use[n]}"></i></button>`}).join('')}</div>${b.h}`};
+const wkHtml=w=>{const b=bars(w),t=now();return`<div class="days">${[0,1,2,3,4,5,6].map(n=>{const k=plus(w,n),g=D(k).getDay(),ho=hol(k),d=D(k).getDate();return`<button class="d${k.slice(0,7)!==sel.slice(0,7)?' out':''}${k===sel?' sel':''}${k===t?' tdy':''}" data-a="pick" data-v="${k}" aria-label="${jd(k)} ${ho} ${b.use[n].length}件 ${(stamps[k]||[]).map(STAMP.name).join(' ')}"><b class="${g===0||ho?'sun':g===6?'sat':''}">${d===1?D(k).getMonth()+1+'/1':d}</b><i class="${diary[k]?'dy':''}" data-u="${b.use[n]}"></i></button>`}).join('')}</div>${b.h}`};
 function fitIn(el,rh){const fit=Math.max(1,Math.floor((rh-24)/17));for(const c of el.querySelectorAll('.c'))c.classList.toggle('hid',+c.dataset.l>=fit);
  for(const i of el.querySelectorAll('.d i')){const n=(i.dataset.u?i.dataset.u.split(','):[]).filter(l=>+l>=fit).length;i.textContent=n?'+'+n:''}}
 function title(){const d=D(sel);$('ttl').innerHTML=`<small>${d.getFullYear()}年</small>${d.getMonth()+1}月`}
@@ -70,7 +71,7 @@ let hits={};
 function drawAgenda(top){
  const box=$('agenda'),y=box.scrollTop,n=Math.max(1,dif(sel,strip)+14);let h='';hits={};
  for(let i=0;i<n;i++){const k=plus(sel,i),g=D(k).getDay(),ho=hol(k),es=onDay(k),ts=tasks.filter(t=>t.due===k);
-  h+=`<div class="day"><h2><b class="${g===0||ho?'sun':g===6?'sat':''}">${D(k).getDate()}</b><span>${W[g]}曜日${k===now()?'・今日':''}</span><em>${esc(ho)}</em></h2>`+
+  h+=`<div class="day"><h2><b class="${g===0||ho?'sun':g===6?'sat':''}">${D(k).getDate()}</b><span>${W[g]}曜日${k===now()?'・今日':''}</span><em>${esc(ho)}</em><button class="sb" data-a="stamp" data-v="${k}" aria-label="${jd(k)}のスタンプ ${(stamps[k]||[]).map(STAMP.name).join(' ')||'を貼る'}">${stamps[k]?stamps[k].map(STAMP.svg).join(''):'<svg class="i" viewBox="0 0 24 24"><path d="M20 13a8.500 8.500 0 10-7 7zM13 20q0-7 7-7M8.500 10v.5M14 10v.5M8.500 14q1.500 1.500 3 1.200"/></svg>スタンプ'}</button></h2>`+
   es.map(e=>{const id=e.cal+'|'+e.id;hits[id]=e;return`<button class="ev ${e.no?'x':''}" style="--k:${colr(e.cal)}" data-a="ev" data-v="${esc(id)}"><time>${e.ad||e.d0<k&&k<e.d1?'終日':`<b>${e.d0<k?'0:00':hm(e.s)}</b>${e.d1>k?'24:00':hm(e.e)}`}</time><u></u><span>${esc(e.title)}${e.loc?`<small>${esc(e.loc)}</small>`:''}</span></button>`}).join('')+
   ts.map(t=>tkRow(t)).join('')+(es.length||ts.length?'':`<div class="none">予定はありません</div>`)+
   (diary[k]?`<button class="ev" style="--k:var(--act)" data-a="diary" data-v="${k}"><time>日記</time><u></u><span>${esc((diary[k].text||'').slice(0,60)||MO[diary[k].mood]?.[0]||'')}</span></button>`:'')+'</div>'}
@@ -129,6 +130,7 @@ async function openDb(){db=G.db;uid='me';
  const late=setTimeout(()=>{if(dbState==='wait'){dbState='slow';redraw()}},10000),bad=()=>{clearTimeout(late);dbState='off';redraw()};
  col('tasks').onSnapshot(s=>{tasks=s.docs.map(d=>({...d.data(),id:d.id}));if(!s.metadata.fromCache){clearTimeout(late);dbState='ok'}redraw()},bad);
  col('diary').onSnapshot(s=>{diary={};for(const d of s.docs)if(/^\d{4}-\d\d-\d\d$/.test(d.id))diary[d.id]=d.data();redraw()},bad);
+ col('stamps').onSnapshot(s=>{stamps={};for(const d of s.docs){const l=(d.data().s||[]).filter(STAMP.has).slice(0,3);if(l.length)stamps[d.id]=l}redraw()},bad);
  col('notes').onSnapshot(s=>{notes=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(!!b.pin-!!a.pin)||b.at-a.at);redraw()},bad);
  pdoc().onSnapshot(s=>{const o=ws();if(s.exists)prefs=s.data();if(!s.metadata.fromCache)prefsOk=s.exists?'has':'new';if(o!==ws())strip=wk0(sel);theme();try{localStorage.setItem('prefs',JSON.stringify(prefs))}catch{}redraw()},()=>{prefsOk=false})}
 let pq=Promise.resolve();
@@ -163,7 +165,7 @@ function drawMore(){const w=cals.filter(c=>canW(c.id)),dc=defCal();
  <h2 class="gh">連携</h2><div class="row"><span>Googleカレンダー<small>${esc(calErr||(syncAt?'最終更新 '+hm(syncAt):'読み込み中…'))}</small></span><button class="btn s" data-a="refresh">更新</button></div>
  <div class="row"><span>Google ToDo<small>${esc($('tasknote').hidden?G.taskAt?'最終更新 '+hm(G.taskAt):'読み込み中…':$('tasknote').firstElementChild.textContent)}</small></span></div>
  <div class="row"><span>Googleアカウント<small>ログアウトすると、このアプリへの許可も取り消します。</small></span><button class="btn s" data-a="logout">ログアウト</button></div>
- <h2 class="gh">日記とノートのバックアップ</h2><p class="inf" style="padding:4px 16px">日記とノートはこの端末の中だけにあります。ときどき書き出して保管してください。</p><div class="row"><button class="btn s" data-a="backup" style="flex:1">書き出す</button><button class="btn s" data-a="restore" style="flex:1">読み込む</button><input type="file" id="rf" accept="application/json,.json" hidden></div>`}
+ <h2 class="gh">日記・ノート・スタンプのバックアップ</h2><p class="inf" style="padding:4px 16px">日記、ノート、スタンプはこの端末の中だけにあります。ときどき書き出して保管してください。</p><div class="row"><button class="btn s" data-a="backup" style="flex:1">書き出す</button><button class="btn s" data-a="restore" style="flex:1">読み込む</button><input type="file" id="rf" accept="application/json,.json" hidden></div>`}
 const defCal=()=>{const w=cals.filter(c=>canW(c.id));return(w.find(c=>c.id===prefs.defCal)||w[0])?.id||''};
 function redraw(){if(tab==='cal'){if(!g)draw()}else({task:drawTasks,diary:drawDiary,more:drawMore})[tab]()}
 function go(t){tab=t;for(const x of['cal','task','diary','more'])$('s-'+x).hidden=x!==t;for(const b of document.querySelectorAll('nav [data-a=tab]')){b.classList.toggle('on',b.dataset.v===t);b.toggleAttribute('aria-current',b.dataset.v===t)}redraw()}
@@ -185,6 +187,7 @@ function open(kind,o,vals){sheet={kind,o};let h='';const nw=!o.id,seg=k=>`<div c
  if(kind==='diary')h=head(`<h2>${jd(o.k)}</h2>`)+`<p class="err" id="er" hidden></p><label class="fl">日付<input type="date" id="f-k" value="${o.k}" max="${now()}"></label><fieldset class="moods" aria-label="気分">${[5,4,3,2,1].map(m=>`<label><input type="radio" name="mood" id="f-m${m}" value="${m}" ${o.mood==m?'checked':''}>${face(m)}${MO[m][0]}</label>`).join('')}</fieldset><textarea id="f-text" rows="10" aria-label="日記" placeholder="今日はどんな日でしたか">${esc(o.text)}</textarea>${diary[o.k]?rm():''}`;
  if(kind==='note')h=head('<h2>ノート</h2>')+`<p class="err" id="er" hidden></p><input class="big" id="f-title" placeholder="タイトル" aria-label="タイトル" value="${esc(o.title)}"><textarea id="f-text" rows="13" aria-label="本文" placeholder="本文">${esc(o.text)}</textarea><label class="lr">一覧の上に固定<input type="checkbox" id="f-pin" ${o.pin?'checked':''}></label>${nw?'':rm()}`;
  if(kind==='list')h=head('<h2>新しいリスト</h2>')+`<p class="err" id="er" hidden></p><input class="big" id="f-title" placeholder="リスト名" aria-label="リスト名" maxlength="40">`;
+ if(kind==='stamp')h=head(`<h2>${jd(o.k)}のスタンプ</h2>`,'')+`<p class="err" id="er" hidden></p><p class="inf">1日に3つまで貼れます。もう一度押すとはがします。</p>${STAMPS.map(([n,l])=>`<h3 class="gh" style="padding:4px 0 0">${n}</h3><div class="sg">${l.map(([i,t])=>`<button type="button" data-a="paste" data-v="${i}" aria-pressed="${!!stamps[o.k]?.includes(i)}">${STAMP.svg(i)}${t}</button>`).join('')}</div>`).join('')}`;
  if(kind==='search')h=head('<h2>検索</h2>','検索')+`<p class="err" id="er" hidden></p><input class="big" id="f-q" type="search" placeholder="予定・タスク・日記・ノート" aria-label="検索する言葉"><p class="inf">予定は前後1年が対象です。</p><div id="res" style="margin:0 -16px;min-height:30vh"></div>`;
  dlg.innerHTML=`<form id="fm" novalidate>${h}</form>`;if(vals)for(const[i,v]of vals){const e=$(i);if(e)/checkbox|radio/.test(e.type)?e.checked=v:e.value=v}
  tog();if(!dlg.open)dlg.showModal();dlg.scrollTop=0;if(nw&&kind!=='diary')($('f-title')||$('f-q'))?.focus()}
@@ -225,6 +228,8 @@ const A={tab:v=>go(v),step:v=>step(+v),today(){if(P>.5)return toMonth(now());sel
  swap(v){if(v===sheet.kind)return;const t=V('title'),due=sheet.kind==='event'?V('d0'):V('due')||sel;open(v,v==='event'?{...evDef(due),title:t}:{title:t,due,notes:''})},
  close(){dlg.close()},ev(v){const e=hits[v];if(e)open('event',e)},jump(v){dlg.close();sel=v;if(P>.5)setP(0);strip=wk0(v);go('cal');ag.scrollTop=0},
  task(v){const t=tasks.find(x=>x.id===v);if(t)open('task',t)},diary(v){open('diary',{k:v,text:'',mood:0,...diary[v]})},note(v){open('note',notes.find(n=>n.id===v)||{title:'',text:''})},
+ stamp(v){open('stamp',{k:v})},async paste(v,b){const k=sheet.o.k,l=[...(stamps[k]||[])],i=l.indexOf(v);$('er').hidden=true;if(i<0&&l.length>2)return fail('1日に貼れるのは3つまでです。はがしてから貼ってください。');i<0?l.push(v):l.splice(i,1);
+  try{if(l.length)await put('stamps',k,{s:l,at:Date.now()});else await col('stamps').doc(k).delete();b.setAttribute('aria-pressed',i<0)}catch{fail('保存できませんでした。端末の空き容量を確かめてください。')}},
  due(v){$('f-due').value=v},tl(v){tl=v;drawTasks()},newlist(){open('list',{})},showdone(){showDone=!showDone;drawTasks()},dmode(v){dm=v;drawDiary()},
  done(v){const t=tasks.find(x=>x.id===v),f=d=>col('tasks').doc(v).update({done:d}).catch(()=>toast('変更できませんでした。'));if(!t)return;const o=t.done||0;f(o?0:Date.now());if(!o)toast('完了にしました。',()=>f(0))},
  look(v){prefs={...prefs,look:v};theme();setPref({look:v});drawMore()},

@@ -68,7 +68,7 @@ const taskCol={doc:id=>({id,async set(v){if(id&&items.some(x=>x.id===id))return 
 // ---- diary, notes and settings stay on this device
 const loc=n=>{const K='d:'+n,L=[],all=()=>LS.get(K)||{},w=f=>{const a=all();f(a);LS.set(K,a);L.forEach(x=>x())};addEventListener('storage',e=>{if(e.key===K)L.forEach(x=>x())});
  return{doc:(id=crypto.randomUUID())=>({id,set:async v=>w(a=>a[id]=v),delete:async()=>w(a=>delete a[id])}),onSnapshot(f){const g=()=>f({docs:Object.entries(all()).map(([id,v])=>({id,data:()=>v})),metadata:{fromCache:false}});L.push(g);g()}}};
-const C={tasks:taskCol,diary:loc('diary'),notes:loc('notes')},merge=(a,b)=>{const o={...a};for(const k in b)o[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])?merge(o[k]||{},b[k]):b[k];return o};
+const C={tasks:taskCol,diary:loc('diary'),notes:loc('notes'),stamps:loc('stamps')},merge=(a,b)=>{const o={...a};for(const k in b)o[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])?merge(o[k]||{},b[k]):b[k];return o};
 let pf;const prefs={onSnapshot(f){pf=()=>f({exists:!!LS.get('d:prefs'),data:()=>LS.get('d:prefs'),metadata:{fromCache:false}});pf()},async set(v){LS.set('d:prefs',v);pf()},async update(v){LS.set('d:prefs',merge(LS.get('d:prefs')||{},v));pf()}};
 const poll=()=>{if(!document.hidden&&live())loadTasks().catch(()=>{})};setInterval(poll,3e5);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live()&&!document.querySelector('dialog[open]'))quiet();else poll()});
@@ -77,6 +77,6 @@ window.G={mcp,db:{collection:p=>C[p.split('/').pop()],doc:()=>prefs},live,login,
  async addList(n){await api(TB+'users/@me/lists',{method:'POST',body:{title:n}});ver++;await loadTasks()},
  async logout(){const t=tok?.t;for(const k of['token','used','hint'])LS.del(k);tok=null;if(t)await fetch('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'token='+encodeURIComponent(t)}).catch(()=>{});location.reload()},
  resume(){const s=sessionStorage.getItem('resume');sessionStorage.removeItem('resume');try{return JSON.parse(s)||{}}catch{return{}}},
- backup:()=>({app:'techo',v:1,diary:LS.get('d:diary')||{},notes:LS.get('d:notes')||{}}),
- restore(b){if(b?.app!=='techo')throw 0;let n=0;for(const k of['diary','notes']){const a=LS.get('d:'+k)||{};for(const[i,v]of Object.entries(b[k]||{}))if(v&&typeof v==='object'&&(k!=='diary'||/^\d{4}-\d\d-\d\d$/.test(i))&&!((a[i]?.at||0)>=(v.at||0)&&a[i])){a[i]={title:String(v.title||''),text:String(v.text||''),mood:+v.mood||0,pin:!!v.pin,at:+v.at||0};n++}LS.set('d:'+k,a)}return n}};
+ backup:()=>({app:'techo',v:1,diary:LS.get('d:diary')||{},notes:LS.get('d:notes')||{},stamps:LS.get('d:stamps')||{}}),
+ restore(b){if(b?.app!=='techo')throw 0;let n=0;for(const k of['diary','notes','stamps']){const a=LS.get('d:'+k)||{};for(const[i,v]of Object.entries(b[k]||{}))if(v&&typeof v==='object'&&(k==='notes'||/^\d{4}-\d\d-\d\d$/.test(i))&&!((a[i]?.at||0)>=(v.at||0)&&a[i])){a[i]=k==='stamps'?{s:(Array.isArray(v.s)?v.s:[]).map(String).slice(0,3),at:+v.at||0}:{title:String(v.title||''),text:String(v.text||''),mood:+v.mood||0,pin:!!v.pin,at:+v.at||0};n++}LS.set('d:'+k,a)}return n}};
 }
