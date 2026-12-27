@@ -16,7 +16,7 @@ const all=()=>cals.filter(c=>vis(c.id)).flatMap(c=>evs[c.id]||[]);
 const hol=k=>{for(const c of cals)if(c.id.includes('#holiday@'))for(const e of evs[c.id]||[])if(e.d0<=k&&k<=e.d1&&/^祝日/.test(e.desc))return e.title;return''};
 const onDay=k=>all().filter(e=>e.d0<=k&&k<=e.d1).sort((a,b)=>(b.ad-a.ad)||a.s-b.s);
 // ---- calendar grid
-let weeks=[],base=0,rows=5,off=0;
+let weeks=[],base=0,off=0;
 const avail=()=>$('s-cal').clientHeight-52-24-26-($('calnote').hidden?0:$('calnote').offsetHeight),SH=()=>Math.min(100,Math.max(75,Math.floor(avail()*.19)));
 function bars(w){
  const end=plus(w,6),it=[];
@@ -28,20 +28,43 @@ function bars(w){
   lane[l]??=[];for(let n=i;n<=j;n++){lane[l][n]=1;use[n].push(l)}
   h+=`<span class="c ${x.t?'t':x.ad||x.m?'f':''} ${x.e?.no?'x':''}" data-l="${l}" style="--k:${x.e?colr(x.e.cal):''};left:calc(${i/7*100}% + 1px);width:calc(${(j-i+1)/7*100}% - 3px);top:${24+l*17}px">${esc(x.e?x.e.title:x.t.title)}</span>`}
  return{h,use}}
+// Month view: one long scroller of weeks (#mon). #wks is only for the 2-week view and the animation between the two.
+const MW=521;let org='',on=0,mtop=null,filled=new Map(),mt=0;
+const RH=()=>avail()/6,mon=()=>$('mon');
+const wkHtml=w=>{const b=bars(w),t=now();return`<div class="days">${[0,1,2,3,4,5,6].map(n=>{const k=plus(w,n),g=D(k).getDay(),ho=hol(k),d=D(k).getDate();return`<button class="d${k.slice(0,7)!==sel.slice(0,7)?' out':''}${k===sel?' sel':''}${k===t?' tdy':''}" data-a="pick" data-v="${k}" aria-label="${jd(k)} ${ho} ${b.use[n].length}件"><b class="${g===0||ho?'sun':g===6?'sat':''}">${d===1?D(k).getMonth()+1+'/1':d}</b><i class="${diary[k]?'dy':''}" data-u="${b.use[n]}"></i></button>`}).join('')}</div>${b.h}`};
+function fitIn(el,rh){const fit=Math.max(1,Math.floor((rh-24)/17));for(const c of el.querySelectorAll('.c'))c.classList.toggle('hid',+c.dataset.l>=fit);
+ for(const i of el.querySelectorAll('.d i')){const n=(i.dataset.u?i.dataset.u.split(','):[]).filter(l=>+l>=fit).length;i.textContent=n?'+'+n:''}}
+function title(){const d=D(sel);$('ttl').innerHTML=`<small>${d.getFullYear()}年</small>${d.getMonth()+1}月`}
+function build(){
+ const a=mtop?mtop.w:wk0(first(sel)),z=plus(a,42),e0=plus(strip,7);let s=strip<a?strip:a,e=e0>z?e0:z;weeks=[];for(let w=s;w<=e;w=plus(w,7))weeks.push(w);
+ base=weeks.indexOf(a)+(mtop?mtop.f:0);off=weeks.indexOf(strip);$('wks').innerHTML=weeks.map(w=>`<div class="wk">${wkHtml(w)}</div>`).join('')}
 function drawGrid(){
- const m=first(sel),last=plus(first(sel,1),-1),a=wk0(m),z=wk0(last);rows=dif(a,z)/7+1;
- let s=strip<a?strip:a,e=plus(strip,7)>z?plus(strip,7):z;weeks=[];for(let w=s;w<=e;w=plus(w,7))weeks.push(w);
- base=weeks.indexOf(a);off=weeks.indexOf(strip);const t=now();
- $('wks').innerHTML=weeks.map(w=>{const b=bars(w);return`<div class="wk"><div class="days">${[0,1,2,3,4,5,6].map(n=>{const k=plus(w,n),g=D(k).getDay(),ho=hol(k);return`<button class="d${k.slice(0,7)!==sel.slice(0,7)?' out':''}${k===sel?' sel':''}${k===t?' tdy':''}" data-a="pick" data-v="${k}" aria-label="${jd(k)} ${ho} ${b.use[n].length}件"><b class="${g===0||ho?'sun':g===6?'sat':''}">${D(k).getDate()}</b><i class="${diary[k]?'dy':''}" data-u="${b.use[n]}"></i></button>`}).join('')}</div>${b.h}</div>`}).join('');
  $('dow').innerHTML=[0,1,2,3,4,5,6].map(n=>(n+ws())%7).map(g=>`<span class="${g?g===6?'sat':'':'sun'}">${W[g]}</span>`).join('');
- const d=D(sel);$('ttl').innerHTML=`<small>${d.getFullYear()}年</small>${d.getMonth()+1}月`;setP(P)}
+ title();if(on){if(wk0(org)!==org)showMon(wk0(first(sel)));else fill(true)}else build();setP(P)}
+function fill(again){ // draw only the weeks near the screen
+ const m=mon(),rh=RH(),i=Math.floor(m.scrollTop/rh),lo=Math.max(0,i-5),hi=Math.min(MW-1,i+11);
+ for(const[n,el]of filled)if(n<lo||n>hi){el.remove();filled.delete(n)}
+ for(let n=lo;n<=hi;n++){let el=filled.get(n);if(el&&!again)continue;if(!el){el=document.createElement('div');el.className='wk';el.style.top=`calc(var(--rh)*${n})`;m.firstElementChild.append(el);filled.set(n,el)}
+  el.innerHTML=wkHtml(plus(org,n*7));fitIn(el,rh)}}
+function showMon(w,f=0,smooth){
+ const m=mon(),rh=RH();let n=org&&wk0(org)===org?dif(org,w)/7:-1;
+ if(n<8||n>MW-14){org=plus(w,-7*Math.floor(MW/2));n=Math.floor(MW/2);filled.forEach(e=>e.remove());filled.clear();smooth=0}
+ $('grid').style.setProperty('--rh',rh+'px');m.firstElementChild.style.height=MW*rh+'px';m.hidden=false;$('wks').style.visibility='hidden';on=1;
+ m.scrollTo({top:(n+f)*rh,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'instant'});fill(true)}
+function hideMon(){const m=mon(),x=m.scrollTop/RH(),n=Math.floor(x+.001);mtop={w:plus(org,n*7),f:Math.max(0,x-n)};on=0;m.hidden=true;$('wks').style.visibility='';build();drawAgenda(true)}
+let mf=0,nt=0;
+function onMon(){if(!on)return;cancelAnimationFrame(mf);mf=requestAnimationFrame(()=>{if(!on)return;fill();
+ const k=plus(org,Math.floor(mon().scrollTop/RH()+2)*7+3);if(k.slice(0,7)!==sel.slice(0,7)){sel=k.slice(0,7)===now().slice(0,7)?now():first(k);strip=wk0(sel);title();
+  for(const el of filled.values())for(const d of el.querySelectorAll('.d')){d.classList.toggle('out',d.dataset.v.slice(0,7)!==sel.slice(0,7));d.classList.toggle('sel',d.dataset.v===sel)}}
+ clearTimeout(nt);nt=setTimeout(need,200)})}
+function apply(p,anim){const s=SH(),f=RH(),rh=s+(f-s)*p,g=$('grid');$('s-cal').classList.toggle('an',!!anim);g.style.setProperty('--rh',rh+'px');g.style.height=2*s+(avail()-2*s)*p+'px';
+ $('wks').style.transform=`translateY(${-(off+(base-off)*p)*rh}px)`;return rh}
 function setP(p,anim){
- P=p;const s=SH(),f=avail()/rows,rh=s+(f-s)*p,g=$('grid'),h=2*s+(avail()-2*s)*p;
- $('s-cal').classList.toggle('an',!!anim);g.style.setProperty('--rh',rh+'px');g.style.height=h+'px';
- $('wks').style.transform=`translateY(${-(off+(base-off)*p)*rh}px)`;
- if(p===0||p===1){const fit=Math.max(1,Math.floor((rh-24)/17));for(const c of document.querySelectorAll('.c'))c.classList.toggle('hid',+c.dataset.l>=fit);
-  for(const i of document.querySelectorAll('.d i')){const n=(i.dataset.u?i.dataset.u.split(','):[]).filter(l=>+l>=fit).length;i.textContent=n?'+'+n:''}
-  $('agenda').inert=p===1}}
+ clearTimeout(mt);if(p<1&&on){hideMon();apply(1);$('grid').offsetHeight}
+ P=p;const rh=apply(p,anim);if(p>0&&p<1)return;$('agenda').inert=p===1;
+ if(p===1){if(on){const m=mon(),h=m.firstElementChild.offsetHeight/MW;if(Math.abs(h-rh)>.01){const x=m.scrollTop/h;m.firstElementChild.style.height=MW*rh+'px';m.scrollTop=x*rh;fill(true)}}
+  else{fitIn($('wks'),rh);const go=()=>{if(P===1&&!on)showMon(mtop?mtop.w:wk0(first(sel)),mtop?mtop.f:0)};anim?mt=setTimeout(go,280):go()}}
+ else{fitIn($('wks'),rh);if(mtop)mt=setTimeout(()=>{if(P===0&&!g){mtop=null;build();setP(0)}},anim?280:0)}}
 const tkRow=(t,d)=>`<div class="tk${t.done?' dn':''}"><button class="ck" role="checkbox" aria-checked="${!!t.done}" data-a="done" data-v="${esc(t.id)}" aria-label="${esc(t.title)}を完了"></button><button class="b" data-a="task" data-v="${esc(t.id)}">${esc(t.title)}${d&&t.due||t.notes?`<small class="${t.due&&t.due<now()&&!t.done?'late':''}">${d&&t.due?jd(t.due)+' ':''}${esc((t.notes||'').slice(0,60))}</small>`:''}</button></div>`;
 let hits={};
 function drawAgenda(top){
@@ -55,20 +78,22 @@ function drawAgenda(top){
 const draw=top=>{drawGrid();drawAgenda(top);need()};
 function snap(p){setP(p,true)}
 function pick(k){sel=k;const was=P;if(P>0||dif(strip,k)<0||dif(strip,k)>13)strip=wk0(k);draw(true);if(was>0){$('grid').offsetHeight;snap(0)}}
-function step(n){if(P>.5){const m=first(sel,n);sel=m.slice(0,7)===now().slice(0,7)?now():m;strip=wk0(sel)}else{sel=plus(sel,14*n);strip=plus(strip,14*n)}
+const toMonth=k=>{sel=k;strip=wk0(k);if(on){title();showMon(wk0(first(k)),0,true)}else{mtop=null;draw(true)}};
+function step(n){if(P>.5){const m=first(sel,n);toMonth(m.slice(0,7)===now().slice(0,7)?now():m);return}else{sel=plus(sel,14*n);strip=plus(strip,14*n)}
  draw(true);const g=$('grid');g.style.setProperty('--fx',n*60+'px');g.classList.remove('sl');g.offsetHeight;g.classList.add('sl')}
 // ---- gestures
 let g=null,mute=0;const span=()=>avail()-2*SH();
 function mv(x,y){const dx=x-g.x,dy=y-g.y;if(!g.ax&&Math.hypot(dx,dy)>8)g.ax=Math.abs(dx)>Math.abs(dy)?'x':'y';
+ if(g.ax==='y'&&g.mon){g=null;return}
  if(g.ax==='y'){const v=y-g.ly;if(v)g.v=v;g.ly=y;setP(Math.min(.999,Math.max(.001,g.p+dy/span())))}g.dx=dx;return g.ax}
 function fin(){if(!g)return;const q=g;g=null;if(!q.ax)return;mute=Date.now();
  if(q.ax==='x'){if(Math.abs(q.dx)>45)step(q.dx<0?1:-1);return}
  snap(q.v>1?1:q.v<-1?0:P>.35?1:0)}
 for(const id of['grid','dow','hdl']){const el=$(id);
- el.addEventListener('pointerdown',e=>{if(e.button)return;g={x:e.clientX,y:e.clientY,ly:e.clientY,p:P,v:0,dx:0}});
+ el.addEventListener('pointerdown',e=>{if(e.button)return;g={x:e.clientX,y:e.clientY,ly:e.clientY,p:P,v:0,dx:0,mon:id==='grid'&&on}});
  el.addEventListener('pointermove',e=>{if(g&&mv(e.clientX,e.clientY)&&!el.hasPointerCapture(e.pointerId))el.setPointerCapture(e.pointerId)});
  el.addEventListener('pointerup',fin);el.addEventListener('pointercancel',fin)}
-let wh=0;$('grid').addEventListener('wheel',e=>{e.preventDefault();if(Date.now()-wh<500||Math.abs(e.deltaY)<8)return;wh=Date.now();snap(e.deltaY<0?1:0)},{passive:false});
+let wh=0;mon().addEventListener('scroll',onMon,{passive:true});$('grid').addEventListener('wheel',e=>{if(on)return;e.preventDefault();if(Date.now()-wh<500||Math.abs(e.deltaY)<8)return;wh=Date.now();if(e.deltaY<0)snap(1)},{passive:false});
 const ag=$('agenda');
 ag.addEventListener('touchstart',e=>{if(e.touches.length===1&&ag.scrollTop<=0){const t=e.touches[0];g={x:t.clientX,y:t.clientY,ly:t.clientY,p:P,v:0,dx:0,ag:1}}},{passive:true});
 ag.addEventListener('touchmove',e=>{if(!g?.ag)return;const t=e.touches[0],dx=t.clientX-g.x,dy=t.clientY-g.y;if(!g.ax&&dy<=0&&Math.abs(dy)>=Math.abs(dx)){g=null;return}if(e.cancelable)e.preventDefault();mv(t.clientX,t.clientY)},{passive:false});
@@ -80,13 +105,13 @@ const em=e=>EM[e?.code]||'Googleと通信できませんでした。'+(e?.code==
 function err(m){calErr=m;const n=$('calnote'),was=n.hidden;n.hidden=!m;n.firstElementChild.textContent=m;n.lastElementChild.textContent=G.live()?'再試行':'ログイン';if(was!==n.hidden&&tab==='cal')setP(P)}
 function norm(e,cal){const ad=!!e.start?.date,s=ad?+D(e.start.date):+new Date(e.start?.dateTime),x=ad?+D(e.end.date):+new Date(e.end?.dateTime);if(!s||!x)return;
  return{cal,id:String(e.id),title:e.summary||'(タイトルなし)',ad,s,e:x,d0:ad?e.start.date:key(s),d1:ad?plus(e.end.date,-1):key(Math.max(s,x-1)),loc:e.location||'',desc:e.description||'',link:e.htmlLink||'',rec:!!e.recurringEventId,att:(e.attendees||[]).filter(a=>!a.self).length,no:(e.attendees||[]).some(a=>a.self&&a.responseStatus==='declined')}}
-const inp=(id,w,tok)=>({calendarId:id,startTime:w+'T00:00:00',endTime:first(w,3)+'T00:00:00',timeZone:TZ,orderBy:'startTime',pageSize:250,...(tok?{pageToken:tok}:{})});
+const inp=(id,w,tok)=>({calendarId:id,startTime:w+'T00:00:00',endTime:first(w,6)+'T00:00:00',timeZone:TZ,orderBy:'startTime',pageSize:250,...(tok?{pageToken:tok}:{})});
 async function take(id,w,r){if(w!==win)return;let q=r.payload,list=[...(q?.events||[])],n=0;roles[id]=q?.accessRole||roles[id];
  while(q?.nextPageToken&&n++<8){q=(await mcp.callTool(GC,'list_events',inp(id,w,q.nextPageToken))).payload;list.push(...(q?.events||[]))}
  if(w!==win)return;evs[id]=list.filter(e=>e.status!=='cancelled').map(e=>norm(e,id)).filter(Boolean);syncAt=Math.max(syncAt,r.cache?.storedAt||Date.now());err('');soon()}
 let sn;const soon=()=>{clearTimeout(sn);sn=setTimeout(()=>{if(g)return soon();if(tab==='cal')draw();else if(tab==='more'&&!$('mbody').contains(document.activeElement))drawMore()},60)};
-function need(){ // keep previous, current and next month watched
- if(!mcp||!cals.length)return;const w=first(sel,-1);if(w===win)return;win=w;offs.forEach(f=>f());
+function need(){ // keep six months around the shown one watched
+ if(!mcp||!cals.length)return;if(win&&sel>=first(win,1)&&sel<first(win,5))return;const w=first(sel,-2);win=w;offs.forEach(f=>f());
  offs=cals.map(c=>mcp.watchTool(GC,'list_events',inp(c.id,w),v=>{if(v.type==='data')take(c.id,w,v.result).catch(e=>err(em(e)));else{if(/not_granted|needs_reauth|server_not_connected|blocked/.test(v.error.code)){delete evs[c.id];soon()}err(em(v.error))}},{cache:{staleTime:60000,gcTime:864e5},refetchInterval:300000}))}
 async function reload(id){const w=win;await take(id,w,await mcp.callTool(GC,'list_events',inp(id,w),{cache:{staleTime:60000,gcTime:864e5,refresh:true}}))}
 async function loadCals(){if(!mcp){err('Googleカレンダーに接続できません。');return}
@@ -184,14 +209,14 @@ async function find(){const q=V('q').trim(),l=q.toLowerCase(),R=$('res'),has=(..
  const T=tasks.filter(t=>has(t.title,t.notes)),K=Object.keys(diary).filter(k=>has(diary[k].text)).sort().reverse(),N=notes.filter(n=>has(n.title,n.text)),r=(a,v,t,s,c)=>`<button class="ev" style="--k:${c};grid-template-columns:5px 1fr" data-a="${a}" data-v="${esc(v)}"><u></u><span>${esc(t)}<small>${esc(s)}</small></span></button>`,sec=(n,x)=>x.length?`<h3 class="gh">${n}</h3>`+x.join(''):'';
  R.innerHTML=(bad?'<p class="err" style="padding:0 16px">一部のカレンダーは検索できませんでした。</p>':'')+(sec('予定',E.slice(0,100).map(e=>r('jump',e.d0,e.title,D(e.d0).getFullYear()+'年'+jd(e.d0)+(e.ad?'':' '+hm(e.s)),colr(e.cal))))+sec('タスク',T.map(t=>r('task',t.id,t.title,t.due?jd(t.due):'期限なし','var(--act)')))+sec('日記',K.map(k=>r('diary',k,diary[k].text.slice(0,60),jd(k),'var(--act)')))+sec('ノート',N.map(n=>r('note',n.id,n.title||'無題',(n.text||'').slice(0,50),'var(--act)')))||'<div class="emp">見つかりませんでした。</div>')}
 // ---- actions
-const A={tab:v=>go(v),step:v=>step(+v),today(){sel=now();strip=wk0(sel);draw(true)},toggle(){snap(P>.5?0:1)},pick,
+const A={tab:v=>go(v),step:v=>step(+v),today(){if(P>.5)return toMonth(now());sel=now();strip=wk0(sel);draw(true)},toggle(){snap(P>.5?0:1)},pick,
  signin(){const v=$('gcid').value.trim();if(!G.cid()||v){if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)){$('gerr').hidden=false;$('gerr').textContent='クライアント IDの形が正しくありません。「….apps.googleusercontent.com」で終わる値を貼り付けてください。';return}G.setCid(v)}G.login()},
  login(){G.login()},logout(_,b){if(!b.dataset.y){b.dataset.y=1;b.textContent='もう一度押す';return}G.logout()},
  backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(G.backup())],{type:'application/json'}));a.download=`手帳バックアップ-${now()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)},restore(){$('rf').click()},
  refresh(){if(!G.live())return G.login();if(!cals.length){G.loadTasks().catch(()=>{});return loadCals()}Promise.all([G.loadTasks(),...cals.map(c=>reload(c.id))]).then(()=>{toast('最新の内容に更新しました。');redraw()},e=>{if(G.live())toast(em(e));else err(em(e))})},
  search(){open('search',{})},add(){tab==='task'?open('task',{title:'',due:'',notes:''}):open('event',evDef(tab==='cal'?sel:now()))},
  swap(v){if(v===sheet.kind)return;const t=V('title'),due=sheet.kind==='event'?V('d0'):V('due')||sel;open(v,v==='event'?{...evDef(due),title:t}:{title:t,due,notes:''})},
- close(){dlg.close()},ev(v){const e=hits[v];if(e)open('event',e)},jump(v){dlg.close();if(P>.5)P=0;sel=v;strip=wk0(v);go('cal');ag.scrollTop=0},
+ close(){dlg.close()},ev(v){const e=hits[v];if(e)open('event',e)},jump(v){dlg.close();sel=v;if(P>.5)setP(0);strip=wk0(v);go('cal');ag.scrollTop=0},
  task(v){const t=tasks.find(x=>x.id===v);if(t)open('task',t)},diary(v){open('diary',{k:v,text:'',mood:0,...diary[v]})},note(v){open('note',notes.find(n=>n.id===v)||{title:'',text:''})},
  due(v){$('f-due').value=v},tl(v){tl=v;drawTasks()},newlist(){open('list',{})},showdone(){showDone=!showDone;drawTasks()},dmode(v){dm=v;drawDiary()},
  done(v){const t=tasks.find(x=>x.id===v),f=d=>col('tasks').doc(v).update({done:d}).catch(()=>toast('変更できませんでした。'));if(!t)return;const o=t.done||0;f(o?0:Date.now());if(!o)toast('完了にしました。',()=>f(0))},
