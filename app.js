@@ -4,7 +4,7 @@ const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const key=d=>{d=new Date(d);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())},D=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d,12)},plus=(k,n)=>{const d=D(k);d.setDate(d.getDate()+n);return key(d)},dif=(a,b)=>Math.round((D(b)-D(a))/864e5),hm=t=>{t=new Date(t);return p2(t.getHours())+':'+p2(t.getMinutes())},now=()=>key(new Date());
 const first=(k,n=0)=>{const d=D(k);return key(new Date(d.getFullYear(),d.getMonth()+n,1,12))};
 const jd=k=>{const d=D(k);return`${d.getMonth()+1}月${d.getDate()}日(${W[d.getDay()]})`};
-const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone,GC='Google Calendar',PAL=['#12879f','#d9566b','#5a7fd6','#3f9a63','#c97a1e','#8a62c4','#c2508f','#5d7280','#a3862a','#2f8fd0'],TH=['#12879f','#d9566b','#3f6fcf','#36855a','#b8651a','#7a55b8','#46535b'];
+const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone,GC='Google Calendar',PAL=['#12879f','#d9566b','#5a7fd6','#3f9a63','#c97a1e','#8a62c4','#c2508f','#5d7280','#a3862a','#2f8fd0'],TH=['#12879f','#d9566b','#3f6fcf','#36855a','#b8651a','#7a55b8','#46535b','#a04f33','#6b6f33','#7a5c43','#557260','#8c6717'];
 // ---- state
 let tab='cal',sel=now(),strip,P=0,cals=[],evs={},roles={},win='',mcp=null,db=null,uid=null,tasks=[],diary={},notes=[],lists=['マイタスク'],tl='',dm='diary',showDone=false,prefs={},prefsOk=false,dbState='wait',calErr='',syncAt=0,sheet=null;
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('prefs')||'{}'))}catch{}
@@ -119,7 +119,12 @@ async function loadCals(){if(!mcp){err('Googleカレンダーに接続できま�
   const me=c=>/@(group|import)\.|#/.test(c.id)?1:0;cals=out.map(c=>({id:c.id,name:c.summary||c.id,color:c.color,primary:c.primary})).sort((a,b)=>!!b.primary-!!a.primary||me(a)-me(b));for(const c of out)roles[c.id]=c.role;err('');win='';draw()}catch(e){err(em(e))}}
 // ---- private store
 const col=n=>db.collection(`data/users/${uid}/lists/${n}`),pdoc=()=>db.doc(`data/users/${uid}/prefs`);
-const theme=()=>document.documentElement.style.setProperty('--ac',TH.includes(prefs.theme)?prefs.theme:TH[0]);
+const LK=[['light','白','#ffffff'],['kinari','生成り','#fbf7ee'],['sand','砂色','#f1e7d6'],['sage','セージ','#e9eee1'],['terra','テラコッタ','#f6e7dc'],['dark','黒','#171a1c'],['auto','自動','linear-gradient(90deg,#fff 50%,#171a1c 50%)']];
+const look=()=>LK.some(x=>x[0]===prefs.look)?prefs.look:'light';
+const theme=()=>{const r=document.documentElement,l=look();r.style.setProperty('--ac',TH.includes(prefs.theme)?prefs.theme:TH[0]);
+ if(l==='auto')delete r.dataset.theme;else r.dataset.theme=l==='dark'?'dark':'light';if(/light|dark|auto/.test(l))delete r.dataset.look;else r.dataset.look=l;r.toggleAttribute('data-bar',!!prefs.bar);
+ document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.querySelector('.top')).backgroundColor};
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>theme());
 async function openDb(){db=G.db;uid='me';
  const late=setTimeout(()=>{if(dbState==='wait'){dbState='slow';redraw()}},10000),bad=()=>{clearTimeout(late);dbState='off';redraw()};
  col('tasks').onSnapshot(s=>{tasks=s.docs.map(d=>({...d.data(),id:d.id}));if(!s.metadata.fromCache){clearTimeout(late);dbState='ok'}redraw()},bad);
@@ -152,6 +157,8 @@ function drawMore(){const w=cals.filter(c=>canW(c.id)),dc=defCal();
  $('mbody').innerHTML=`<h2 class="gh">表示するカレンダー</h2>`+(cals.map((c,i)=>`<div class="row"><input type="color" id="k${i}" data-c="${esc(c.id)}" value="${colr(c.id)}" aria-label="${esc(c.name)}の色"><span>${esc(c.name)}${roles[c.id]&&!canW(c.id)?'<small>閲覧専用</small>':''}</span><input type="checkbox" id="h${i}" data-h="${esc(c.id)}" ${vis(c.id)?'checked':''} aria-label="${esc(c.name)}を表示"></div>`).join('')||`<div class="emp">${esc(calErr||'読み込み中…')}</div>`)+
  `<h2 class="gh">設定</h2><label class="row"><span>新しい予定の保存先</span><select id="dc">${w.map(c=>`<option value="${esc(c.id)}" ${c.id===dc?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
  <label class="row"><span>週の始まり</span><select id="wst"><option value="0">日曜日</option><option value="1" ${ws()?'selected':''}>月曜日</option></select></label>
+ <div class="row" style="flex-wrap:wrap"><span style="flex:1 0 100%">背景</span><div class="lk">${LK.map(([v,n,c])=>`<button style="--k:${c}" class="${look()===v?'on':''}" aria-pressed="${look()===v}" data-a="look" data-v="${v}">${n}</button>`).join('')}</div></div>
+ <label class="row"><span>上の帯に色をつける</span><input type="checkbox" id="bar" ${prefs.bar?'checked':''}></label>
  <div class="row" style="flex-wrap:wrap"><span style="flex:1 0 100%">テーマカラー</span><div class="th">${TH.map((c,i)=>`<button style="--k:${c}" class="${(prefs.theme||TH[0])===c?'on':''}" data-a="theme" data-v="${c}" aria-label="テーマカラー${i+1}"></button>`).join('')}</div></div>
  <h2 class="gh">連携</h2><div class="row"><span>Googleカレンダー<small>${esc(calErr||(syncAt?'最終更新 '+hm(syncAt):'読み込み中…'))}</small></span><button class="btn s" data-a="refresh">更新</button></div>
  <div class="row"><span>Google ToDo<small>${esc($('tasknote').hidden?G.taskAt?'最終更新 '+hm(G.taskAt):'読み込み中…':$('tasknote').firstElementChild.textContent)}</small></span></div>
@@ -220,14 +227,15 @@ const A={tab:v=>go(v),step:v=>step(+v),today(){if(P>.5)return toMonth(now());sel
  task(v){const t=tasks.find(x=>x.id===v);if(t)open('task',t)},diary(v){open('diary',{k:v,text:'',mood:0,...diary[v]})},note(v){open('note',notes.find(n=>n.id===v)||{title:'',text:''})},
  due(v){$('f-due').value=v},tl(v){tl=v;drawTasks()},newlist(){open('list',{})},showdone(){showDone=!showDone;drawTasks()},dmode(v){dm=v;drawDiary()},
  done(v){const t=tasks.find(x=>x.id===v),f=d=>col('tasks').doc(v).update({done:d}).catch(()=>toast('変更できませんでした。'));if(!t)return;const o=t.done||0;f(o?0:Date.now());if(!o)toast('完了にしました。',()=>f(0))},
+ look(v){prefs={...prefs,look:v};theme();setPref({look:v});drawMore()},
  theme(v){prefs={...prefs,theme:v};theme();setPref({theme:v});drawMore()},
  async del(_,b){const{kind,o}=sheet;if(kind==='task'&&!b.dataset.y&&(o.shared||G.kids(o.id))){b.dataset.y=1;b.textContent=o.shared?'もう一度押すと、割り当て元のタスクも削除します':'サブタスクがあります。もう一度押すと削除します';return}if(kind==='event'){if(!b.dataset.y){b.dataset.y=1;b.textContent='もう一度押すとGoogleカレンダーから削除します';return}if(b.disabled)return;b.disabled=true;try{await mcp.callTool(GC,'delete_event',{calendarId:o.cal,eventId:o.id});evs[o.cal]=(evs[o.cal]||[]).filter(e=>e.id!==o.id);dlg.close();redraw();toast('予定を削除しました。');reload(o.cal).catch(()=>{})}catch(e){b.disabled=false;fail(em(e))}return}
   try{if(kind==='task')await del('tasks',o.id,bare(o),'タスクを削除しました。');if(kind==='note')await del('notes',o.id,bare(o),'ノートを削除しました。');if(kind==='diary')await del('diary',o.k,diary[o.k],'日記を削除しました。');dlg.close()}catch(e){fail(e?.code?em(e):'削除できませんでした。')}}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||Date.now()-mute<250&&$('s-cal').contains(b))return;A[b.dataset.a](b.dataset.v,b)});
 dlg.addEventListener('close',()=>{sheet=null;dlg.innerHTML=''});dlg.addEventListener('click',e=>{if(e.target===dlg&&sheet&&(sheet.kind==='search'||e.offsetY<0)){const r=dlg.getBoundingClientRect();if(e.clientY<r.top)dlg.close()}});
 $('qa').addEventListener('submit',async e=>{e.preventDefault();const i=$('qat'),t=i.value.trim();if(!t)return;i.value='';try{await put('tasks','',{title:t,due:'',notes:'',list:tl||tlists()[0],done:0,at:Date.now()})}catch{i.value=t;toast('追加できませんでした。')}});
-$('mbody').addEventListener('change',e=>{const t=e.target;let o;if(t.dataset.h)o={hidden:{[t.dataset.h]:!t.checked}};else if(t.dataset.c)o={colors:{[t.dataset.c]:t.value}};else if(t.id==='dc')o={defCal:t.value};else if(t.id==='wst')o={weekStart:+t.value};if(!o)return;
- if(prefsOk){for(const k in o)prefs={...prefs,[k]:typeof o[k]==='object'?{...prefs[k],...o[k]}:o[k]};strip=wk0(sel)}setPref(o)});
+$('mbody').addEventListener('change',e=>{const t=e.target;let o;if(t.dataset.h)o={hidden:{[t.dataset.h]:!t.checked}};else if(t.dataset.c)o={colors:{[t.dataset.c]:t.value}};else if(t.id==='dc')o={defCal:t.value};else if(t.id==='bar')o={bar:t.checked};else if(t.id==='wst')o={weekStart:+t.value};if(!o)return;
+ if(prefsOk){for(const k in o)prefs={...prefs,[k]:typeof o[k]==='object'?{...prefs[k],...o[k]}:o[k]};strip=wk0(sel);theme()}setPref(o)});
 let rz;const ro=new ResizeObserver(()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(()=>{if(tab==='cal'&&!g)setP(P)})});ro.observe($('app'));
 let td=now();setInterval(()=>{if(td!==now()){td=now();redraw()}},60000);
 // ---- start
