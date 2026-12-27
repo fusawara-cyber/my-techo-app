@@ -33,6 +33,7 @@ const when=(s,ad,tz)=>ad?{date:s.slice(0,10),dateTime:null,timeZone:null}:{dateT
 const T={
  async list_calendars(i){const r=await api(CB+'users/me/calendarList',{q:{maxResults:250,pageToken:i.pageToken}});const c=r.items||[],me=c.find(x=>x.primary);if(me)LS.set('hint',me.id);
   return{calendars:c.map(x=>({id:x.id,summary:x.summaryOverride||x.summary,color:x.backgroundColor,primary:!!x.primary,role:x.accessRole})),nextPageToken:r.nextPageToken}},
+ async get_event(i){return api(ce(i.calendarId)+'/'+encodeURIComponent(i.eventId),{q:{timeZone:i.timeZone}})},
  async list_events(i){const r=await api(ce(i.calendarId),{q:{singleEvents:true,orderBy:'startTime',timeMin:iso(i.startTime),timeMax:iso(i.endTime),timeZone:i.timeZone,maxResults:i.pageSize,q:i.fullText,pageToken:i.pageToken}});
   return{accessRole:r.accessRole,events:(r.items||[]).filter(e=>e.eventType!=='workingLocation'),nextPageToken:r.nextPageToken}},
  create_event(i){const b={summary:i.summary,location:i.location,description:i.description,start:when(i.startTime,i.allDay,i.timeZone),end:when(i.endTime,i.allDay,i.timeZone),recurrence:i.recurrenceData};
@@ -58,12 +59,12 @@ async function edit(id,f){let[l,t]=ids(id);const o=items.find(x=>x.id===id);ver+
  if('done'in f&&!!f.done!==!!o.done)Object.assign(b,f.done?{status:'completed'}:{status:'needsAction',completed:null});
  let n={...o,...f};items=items.map(x=>x.id===id?n:x);emit();
  try{if(Object.keys(b).length)await api(te(l,t),{method:'PATCH',body:b});
-  if(f.list&&f.list!==o.list){const to=lid(f.list),r=await api(te(l,t)+'/move',{method:'POST',q:{destinationTasklist:to}});items=items.map(x=>x.id===id?{...n,id:to+'|'+r.id,parent:''}:x);loadTasks().catch(()=>{})}}
+  if(f.list&&f.list!==o.list){const to=lid(f.list),r=await api(te(l,t)+'/move',{method:'POST',q:{destinationTasklist:to}});items=items.map(x=>x.id===id?{...n,id:to+'|'+r.id,parent:''}:x);G.onMoved?.(id,to+'|'+r.id);loadTasks().catch(()=>{})}}
  catch(e){items=items.map(x=>x.id===id?o:x);loadTasks().catch(()=>{});throw e}finally{ver++;emit()}}
 async function insert(v){ver++;const l=lists.find(x=>x.id===lid(v.list));if(!l)throw{code:'needs_reauth'};const b={title:v.title,notes:v.notes||undefined,due:rfc(v.due)||undefined};if(v.done)b.status='completed';
  const has=v.parent&&items.some(x=>x.id===l.id+'|'+v.parent),r=await api(te(l.id),{method:'POST',q:{parent:has?v.parent:undefined},body:b});ver++;const n=conv(r,l,-Date.now());items=[...items,n];emit();return n.id}
 async function drop(id){ver++;const[l,t]=ids(id);await api(te(l,t),{method:'DELETE'});ver++;items=items.filter(x=>x.id!==id);emit();if(items.some(x=>x.parent===t))loadTasks().catch(()=>{})}
-const taskCol={doc:id=>({id,async set(v){if(id&&items.some(x=>x.id===id))return edit(id,v);this.id=await insert(v)},update:v=>edit(id,v),delete:()=>drop(id)}),
+const taskCol={doc:id=>({id,async set(v){if(id&&items.some(x=>x.id===id))return edit(id,v);this.id=await insert(v);if(id)G.onMoved?.(id,this.id)},update:v=>edit(id,v),delete:()=>drop(id)}),
  onSnapshot(f){subs.push(()=>f({docs:items.map(x=>({id:x.id,data:()=>x})),metadata:{fromCache:false}}));emit()}};
 // ---- diary, notes and settings stay on this device
 const loc=n=>{const K='d:'+n,L=[],all=()=>LS.get(K)||{},w=f=>{const a=all();f(a);LS.set(K,a);L.forEach(x=>x())};addEventListener('storage',e=>{if(e.key===K)L.forEach(x=>x())});
@@ -76,7 +77,9 @@ window.G={mcp,db:{collection:p=>C[p.split('/').pop()],doc:()=>prefs},live,login,
  error:()=>authErr,setCid(v){LS.set('clientId',v)},used:()=>!!LS.get('used'),lists:()=>lists.map(l=>l.name),kids:id=>items.filter(x=>x.parent&&x.parent===ids(id)[1]&&x.id.startsWith(ids(id)[0]+'|')).length,
  async addList(n){await api(TB+'users/@me/lists',{method:'POST',body:{title:n}});ver++;await loadTasks()},
  async logout(){const t=tok?.t;for(const k of['token','used','hint'])LS.del(k);tok=null;if(t)await fetch('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'token='+encodeURIComponent(t)}).catch(()=>{});location.reload()},
- resume(){const s=sessionStorage.getItem('resume');sessionStorage.removeItem('resume');try{return JSON.parse(s)||{}}catch{return{}}},
+ resume(){const s=sessionStorage.getItem('resume'),d=LS.get('draft');sessionStorage.removeItem('resume');LS.del('draft');try{return JSON.parse(s)||(d&&Date.now()-d.t<2592e5?d.s:{})}catch{return{}}},
+ draft(s){try{s?LS.set('draft',{t:Date.now(),s}):LS.del('draft')}catch{}},
+ photos(){const o=new Set();for(const k of['diary','notes'])for(const v of Object.values(LS.get('d:'+k)||{}))for(const i of v.ph||[])o.add(i);return o},
  backup:()=>({app:'techo',v:1,diary:LS.get('d:diary')||{},notes:LS.get('d:notes')||{},stamps:LS.get('d:stamps')||{}}),
- restore(b){if(b?.app!=='techo')throw 0;let n=0;for(const k of['diary','notes','stamps']){const a=LS.get('d:'+k)||{};for(const[i,v]of Object.entries(b[k]||{}))if(v&&typeof v==='object'&&(k==='notes'||/^\d{4}-\d\d-\d\d$/.test(i))&&!((a[i]?.at||0)>=(v.at||0)&&a[i])){a[i]=k==='stamps'?{s:(Array.isArray(v.s)?v.s:[]).map(String).slice(0,3),at:+v.at||0}:{title:String(v.title||''),text:String(v.text||''),mood:+v.mood||0,pin:!!v.pin,at:+v.at||0};n++}LS.set('d:'+k,a)}return n}};
+ restore(b){if(b?.app!=='techo')throw 0;let n=0;for(const k of['diary','notes','stamps']){const a=LS.get('d:'+k)||{};for(const[i,v]of Object.entries(b[k]||{}))if(v&&typeof v==='object'&&(k==='notes'||/^\d{4}-\d\d-\d\d$/.test(i))&&!((a[i]?.at||0)>=(v.at||0)&&a[i])){a[i]=k==='stamps'?{s:(Array.isArray(v.s)?v.s:[]).map(String).slice(0,3),at:+v.at||0}:{title:String(v.title||''),text:String(v.text||''),mood:+v.mood||0,pin:!!v.pin,at:+v.at||0,ph:(Array.isArray(v.ph)?v.ph:[]).map(String).filter(PH.ok),ln:(Array.isArray(v.ln)?v.ln:[]).filter(l=>l&&(l.t==='ev'||l.t==='task')).map(l=>({t:l.t,id:String(l.id),cal:String(l.cal||''),title:String(l.title||''),d:/^\d{4}-\d\d-\d\d$/.test(l.d)?l.d:''}))};n++}LS.set('d:'+k,a)}return n}};
 }
