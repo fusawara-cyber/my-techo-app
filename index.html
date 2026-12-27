@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>わたしの手帳</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://www.googleapis.com https://tasks.googleapis.com https://oauth2.googleapis.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#12879f">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="手帳">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--ac:#12879f;--bg:light-dark(#fff,#171a1c);--ink:light-dark(#2b3236,#eceff0);--sub:light-dark(#69757b,#9ba7ad);--line:light-dark(#e6eaec,#2c3236);--soft:light-dark(#f4f6f7,#20252a);--sun:light-dark(#d93a4a,#ff8790);--sat:light-dark(#2a6fd0,#84b4ff);--act:light-dark(var(--ac),color-mix(in srgb,var(--ac) 60%,#fff));--tint:color-mix(in srgb,var(--ac) 13%,var(--bg))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--tint);color:var(--ink);font:500 16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--act);outline-offset:-2px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+#app{height:100%;max-width:760px;margin:auto;background:var(--bg);display:flex;flex-direction:column;position:relative}
+section{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.top{background:var(--ac);color:#fff;display:flex;align-items:center;gap:2px;height:52px;padding:0 6px 0 16px;flex:none}
+.top h1{font-size:22px;font-weight:800;margin:0;flex:1;line-height:1;white-space:nowrap}
+.top h1 small{font-size:14px;font-weight:700;margin-right:6px}
+.top button{height:44px;min-width:40px;display:grid;place-items:center;border-radius:22px}
+.top .td{border:1.5px solid #fff;height:30px;padding:0 12px;font-size:13px;font-weight:700;margin:0 4px}
+.top :focus-visible{outline-color:#fff}
+.scr{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}.scr::after{content:'';display:block;height:28px}
+/* calendar */
+#dow{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:13px;font-weight:700;color:var(--sub);background:var(--soft);line-height:24px;flex:none;touch-action:none}
+.sun{color:var(--sun)!important}.sat{color:var(--sat)!important}
+#grid{overflow:hidden;flex:none;position:relative;touch-action:none;user-select:none;-webkit-user-select:none;cursor:default}
+#wks{will-change:transform}
+.wk{position:relative;height:var(--rh);border-bottom:1px solid var(--line);overflow:hidden}
+.an,.an #wks,.an .wk{transition:height .26s ease-out,transform .26s ease-out}
+.wk .days{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr)}
+.d{border-right:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-between;text-align:left;padding:2px 3px 0;font-size:13px;line-height:20px;font-weight:700}
+.d:nth-child(7){border-right:0}
+.d b{min-width:20px;height:20px;text-align:center;border-radius:10px;font-weight:700;padding:0 2px}
+.d.out b{opacity:.4}.d.sel{background:var(--tint)}.d.sel b{box-shadow:inset 0 0 0 1.5px var(--act)}
+.d.tdy b{background:var(--ac);color:#fff!important;box-shadow:none}
+.d i{font:500 10px/20px inherit;font-style:normal;font-size:10px;color:var(--sub);display:flex;gap:2px;align-items:center}
+.d i.dy::before{content:"";width:5px;height:5px;border-radius:3px;background:var(--act)}
+.c{position:absolute;height:15px;font-size:10.5px;line-height:15px;font-weight:700;border-radius:3px;padding:0 3px;white-space:nowrap;overflow:hidden;pointer-events:none;background:color-mix(in srgb,var(--k) 20%,var(--bg));color:color-mix(in srgb,var(--k) 72%,var(--ink))}
+.c.f{background:var(--k);color:#fff}.c.t{background:none;border:1px solid var(--act);line-height:13px;color:var(--act)}
+.c.x{text-decoration:line-through;opacity:.55}
+.c.hid{visibility:hidden}
+#hdl{height:26px;flex:none;width:100%;display:grid;place-items:center;border-bottom:1px solid var(--line);touch-action:none}
+#hdl::before{content:"";width:44px;height:5px;border-radius:3px;background:light-dark(#b9c3c8,#566068)}
+.day h2{display:flex;align-items:baseline;gap:8px;margin:0;padding:10px 16px 4px;font-size:14px;color:var(--sub);position:sticky;top:0;background:var(--bg);z-index:1}
+.day h2 b{font-size:26px;line-height:1;color:var(--ink);font-weight:800}
+.day h2 em{font-style:normal;font-size:13px;color:var(--sun)}
+.day+.day{border-top:8px solid var(--soft)}
+.ev{display:grid;grid-template-columns:48px 5px 1fr;gap:10px;width:100%;text-align:left;padding:8px 16px;min-height:48px;align-items:center}
+.ev time{font-size:13px;line-height:1.35;text-align:right;color:var(--sub)}.ev time b{color:var(--ink);display:block}
+.ev u{align-self:stretch;border-radius:3px;background:var(--k)}
+.ev span{overflow-wrap:anywhere}.ev small,.tk small,.row small{display:block;font-size:13px;color:var(--sub);line-height:1.4}
+.ev.x span{text-decoration:line-through;opacity:.6}
+.none{padding:6px 16px 14px 79px;color:var(--sub);font-size:14px}
+.note{background:light-dark(#fff3d6,#3a3220);color:light-dark(#5b4300,#f3dfae);padding:8px 16px;font-size:13px;display:flex;gap:10px;align-items:center;flex:none}
+.note>:first-child{flex:1}.note button,.note a{font-weight:700;color:inherit;text-decoration:underline;min-height:32px;display:grid;place-items:center;white-space:nowrap}
+/* tasks */
+.tk{display:flex;align-items:center;border-bottom:1px solid var(--line);padding-right:16px}
+.ck{width:52px;height:52px;display:grid;place-items:center;flex:none}
+.ck::before{content:"";width:22px;height:22px;border:2px solid var(--act);border-radius:6px;background:center/16px no-repeat}
+.ck[aria-checked=true]::before{background-color:var(--ac);border-color:var(--ac);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l5 5 9-11'/%3E%3C/svg%3E")}
+.tk .b{flex:1;text-align:left;min-height:52px;padding:6px 0;overflow-wrap:anywhere}.tk.dn .b{text-decoration:line-through;color:var(--sub)}
+.day .tk{border:0;padding-left:33px}.late{color:var(--sun)!important}
+.gh{font-size:14px;font-weight:800;padding:16px 16px 4px;margin:0;color:var(--act)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;flex:none;scrollbar-width:none}
+.chips button,.seg button{flex:none;height:44px;padding:0 16px;border-radius:22px;background:var(--soft);font-size:14px;font-weight:700}
+.chips .on,.seg .on{background:var(--ac);color:#fff}
+.qa{display:flex;gap:8px;padding:0 16px 8px;flex:none}.qa input{flex:1}
+.btn{background:var(--ac);color:#fff;font-weight:800;min-height:46px;padding:0 20px;border-radius:12px}.btn:disabled{opacity:.5}
+.btn.s{background:var(--soft);color:var(--ink)}.btn.r{background:none;color:var(--sun)}
+input:not([type=checkbox],[type=color]),select,textarea{width:100%;font-size:16px;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 12px;min-height:46px}
+textarea{resize:vertical;line-height:1.7}
+/* diary */
+.seg{display:flex;gap:6px;padding:10px 16px;flex:none}.seg button{flex:1}
+.dr{display:grid;grid-template-columns:48px 1fr 34px;gap:12px;width:100%;text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);align-items:center}
+.dr>b{text-align:center;font-size:24px;line-height:1.1;font-weight:800}.dr>b small{display:block;font-size:13px;color:var(--sub);font-weight:700}
+.dr p{margin:0;font-size:15px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere}
+.dr.new{background:var(--tint)}
+.fc{width:34px;height:34px;color:var(--act)}
+.moods{display:flex;justify-content:space-between;border:0;padding:0;margin:0}.moods label{display:grid;justify-items:center;font-size:13px;gap:2px;padding:6px 4px;flex:1;border-radius:12px;cursor:pointer}
+.moods input{position:absolute;opacity:0;min-height:0!important;width:1px!important;height:1px}.moods label:has(:checked){background:var(--tint);font-weight:800}.moods label:has(:focus-visible){outline:2px solid var(--act)}
+.nt{display:block;width:100%;text-align:left;padding:14px 16px;border-bottom:1px solid var(--line)}.nt b{display:block}.nt p{margin:2px 0 0;font-size:14px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.emp{padding:48px 24px;text-align:center;color:var(--sub);white-space:pre-line}
+/* more */
+.row{display:flex;align-items:center;gap:12px;padding:6px 16px;min-height:54px;border-bottom:1px solid var(--line)}.row>:nth-last-child(n+2):is(span){flex:1}
+.row>span{overflow-wrap:anywhere}.row select{width:auto;max-width:58%}
+input[type=color]{width:34px;height:34px;border:0;padding:0;background:none;flex:none;cursor:pointer}
+input[type=checkbox]{appearance:none;width:50px;height:30px;border-radius:15px;background:light-dark(#c9d1d5,#495258);position:relative;flex:none;margin:0;cursor:pointer}
+input[type=checkbox]::before{content:"";position:absolute;width:24px;height:24px;border-radius:12px;background:#fff;top:3px;left:3px;transition:left .15s}
+input[type=checkbox]:checked{background:var(--ac)}input[type=checkbox]:checked::before{left:23px}
+.th{display:flex;gap:6px;flex-wrap:wrap}.th button{width:44px;height:44px;border-radius:22px;background:var(--k);border:4px solid var(--bg)}.th .on{box-shadow:0 0 0 2.5px var(--k)}
+/* nav */
+nav{display:grid;grid-template-columns:1fr 1fr 72px 1fr 1fr;border-top:1px solid var(--line);flex:none;height:62px;background:var(--bg);position:relative;z-index:2}
+nav button{display:grid;justify-items:center;align-content:center;font-size:11px;font-weight:700;color:var(--sub);gap:1px}
+nav .on{color:var(--act)}nav .add{width:54px;height:54px;border-radius:27px;background:var(--ac);color:#fff;margin:-10px auto 0;box-shadow:0 3px 10px #0004}.add svg.i{width:30px;height:30px}
+/* sheet */
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:620px;max-height:94%;background:var(--bg);color:var(--ink);border-radius:20px 20px 0 0;overflow-y:auto}
+dialog::backdrop{background:#0007}
+dialog form{padding:0 16px 20px;display:grid;gap:12px}
+.sh{display:flex;align-items:center;gap:8px;position:sticky;top:0;background:var(--bg);padding:12px 0 8px;z-index:2}.sh h2{flex:1;font-size:18px;margin:0;font-weight:800;text-align:center}
+.sh .seg{flex:1;padding:0}.sh>button{min-width:64px;min-height:44px;font-weight:700}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:12px}
+.fl{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--sub)}.fl>*{color:var(--ink);font-weight:500}
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}.lr{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:700}
+.big{font-size:19px!important;font-weight:700}.err{color:var(--sun);font-size:14px;margin:0;font-weight:700}.inf{font-size:13px;color:var(--sub);margin:0}
+#toast{position:absolute;bottom:84px;left:16px;right:16px;margin:auto;max-width:420px;background:#2b3236;color:#fff;border-radius:12px;padding:6px 8px 6px 16px;display:flex;align-items:center;min-height:48px;z-index:5;font-size:14px}#toast span{flex:1}#toast button{color:#8fe3f3;font-weight:800;min-height:40px;padding:0 10px}
+@keyframes sl{from{transform:translateX(var(--fx));opacity:.3}}#grid.sl{animation:sl .2s ease-out}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#gate{position:absolute;inset:0;z-index:4;background:var(--bg);overflow-y:auto;padding:12vh 24px 32px;display:grid;gap:16px;align-content:start}#gate h1{font-size:34px;line-height:1.1;margin:0;color:var(--act)}#gate p,#gate ol{margin:0}#gate ol{padding-left:1.4em}#gate code{background:var(--soft);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere;user-select:all}#gate .btn{min-height:54px;font-size:17px}
+</style></head><body>
+<div id="app">
+<section id="s-cal">
+ <div class="top"><h1 id="ttl"></h1><button data-a="step" data-v="-1" aria-label="前へ"><svg class="i"><path d="M15 5l-7 7 7 7"/></svg></button><button class="td" data-a="today">今日</button><button data-a="step" data-v="1" aria-label="次へ"><svg class="i"><path d="M9 5l7 7-7 7"/></svg></button><button data-a="search" aria-label="検索"><svg class="i"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button></div>
+ <div class="note" id="calnote" hidden><span></span><button data-a="refresh">再試行</button></div>
+ <div id="dow"></div><div id="grid"><div id="wks"></div></div>
+ <button id="hdl" data-a="toggle" aria-label="2週間表示と月表示を切り替え"></button>
+ <div class="scr" id="agenda"></div>
+</section>
+<section id="s-task" hidden><div class="top"><h1>タスク</h1><button data-a="search" aria-label="検索"><svg class="i"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button></div>
+ <div class="note" id="tasknote" hidden><span></span><button data-a="refresh">再試行</button></div>
+ <div class="chips" id="tlists"></div>
+ <form class="qa" id="qa"><input id="qat" placeholder="タスクをすばやく追加" aria-label="新しいタスク" maxlength="500"><button class="btn">追加</button></form>
+ <div class="scr" id="tbody"></div></section>
+<section id="s-diary" hidden><div class="top"><h1>日記ノート</h1><button data-a="search" aria-label="検索"><svg class="i"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button></div>
+ <div class="seg" id="dseg"><button data-a="dmode" data-v="diary">日記</button><button data-a="dmode" data-v="note">ノート</button></div>
+ <div class="scr" id="dbody"></div></section>
+<section id="s-more" hidden><div class="top"><h1>その他</h1></div><div class="scr" id="mbody"></div></section>
+<nav aria-label="メニュー"><button data-a="tab" data-v="cal"><svg class="i"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2v5M16 2v5"/></svg>カレンダー</button><button data-a="tab" data-v="task"><svg class="i"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/></svg>タスク</button><button class="add" data-a="add" aria-label="予定かタスクを追加"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button data-a="tab" data-v="diary"><svg class="i"><path d="M6 3h13v18H6a2 2 0 01-2-2V5a2 2 0 012-2zM8 3v18M12 8h4M12 12h4"/></svg>日記ノート</button><button data-a="tab" data-v="more"><svg class="i"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>その他</button></nav>
+<div id="gate" hidden><h1>わたしの手帳</h1><p>GoogleカレンダーとGoogle ToDoを、ひとつの手帳で。</p><p class="err" id="gerr" hidden></p>
+<div id="gset" hidden style="display:grid;gap:12px"><p>最初に一度だけ、Google Cloudで作った「OAuth クライアント ID」を登録します。作り方は同梱の「はじめに.md」にあります。</p><p>承認済みのリダイレクト URI に登録する値:<br><code id="guri"></code></p><label class="fl">クライアント ID<input id="gcid" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com"></label></div>
+<button class="btn" data-a="signin">Googleでログイン</button><p class="inf">予定とタスクは、この端末とGoogleの間で直接やり取りされます。日記とノートはこの端末の中だけに保存されます。</p></div>
+<div id="toast" role="status" hidden><span></span><button></button></div>
+</div>
+<dialog id="dlg"></dialog>
+<script src="config.js"></script><script src="google.js"></script><script src="app.js"></script></body></html>

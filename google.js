@@ -1,0 +1,82 @@
+// Google接続部分: ログイン、Calendar API、Tasks API、端末内の保存領域
+{
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){localStorage.setItem(k,JSON.stringify(v))},del(k){localStorage.removeItem(k)}};
+const SC=['https://www.googleapis.com/auth/calendar.events','https://www.googleapis.com/auth/calendar.calendarlist.readonly','https://www.googleapis.com/auth/tasks'];
+const cid=()=>window.GOOGLE_CLIENT_ID||LS.get('clientId')||'',redir=location.origin+location.pathname.replace(/index\.html$/,'');
+let tok=LS.get('token'),authErr='';
+const live=()=>!!tok&&tok.exp>Date.now()+60000;
+// ---- login: full-page redirect, so it also works from the home screen
+function login(silent){
+ const st=crypto.randomUUID();sessionStorage.setItem('oauth',st);if(silent)sessionStorage.setItem('silentAt',Date.now());
+ try{const s=G.save?.();if(s)sessionStorage.setItem('resume',JSON.stringify(s))}catch{}
+ const q={client_id:cid(),redirect_uri:redir,response_type:'token',scope:SC.join(' '),state:st,include_granted_scopes:'false'},h=LS.get('hint');
+ if(silent)q.prompt='none';if(h)q.login_hint=h;location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams(q))}
+{const p=new URLSearchParams(location.hash.slice(1));if(p.has('state')){history.replaceState(null,'',redir);const ok=p.get('state')===sessionStorage.getItem('oauth');sessionStorage.removeItem('oauth');
+ if(ok&&p.has('access_token')){const g=(p.get('scope')||'').split(' ');
+  if(SC.every(s=>g.includes(s))){tok={t:p.get('access_token'),exp:Date.now()+(+p.get('expires_in')||3600)*1000};LS.set('token',tok);LS.set('used',1)}
+  else authErr='カレンダーとToDoの両方の許可が必要です。もう一度ログインし、すべての項目にチェックを入れてください。'}
+ else if(ok&&!/^(interaction_required|login_required|consent_required|account_selection_required)$/.test(p.get('error')))authErr=p.get('error')==='access_denied'?'ログインが許可されませんでした。':'ログインできませんでした（'+(p.get('error')||'').slice(0,60)+'）。'}}
+// renew quietly while Google still knows the person; at most once every 5 minutes
+const quiet=()=>{if(live()||!cid()||!LS.get('used')||authErr||Date.now()-(+sessionStorage.getItem('silentAt')||0)<3e5||!navigator.onLine)return false;login(true);return true};
+async function api(url,{method='GET',q,body}={}){
+ if(!live())throw{code:'needs_reauth'};let r;const u=new URL(url);for(const k in q||{})if(q[k]!==undefined&&q[k]!=='')u.searchParams.set(k,q[k]);
+ try{r=await fetch(u,{method,cache:'no-store',headers:{Authorization:'Bearer '+tok.t,...(body?{'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)})}catch{throw{code:'offline'}}
+ if(r.ok)return r.status===204?{}:r.json().catch(()=>({}));
+ const e=(await r.json().catch(()=>({}))).error||{},why=e.errors?.[0]?.reason||e.details?.[0]?.reason||'';
+ if(r.status===401){tok=null;LS.del('token');throw{code:'needs_reauth'}}
+ if(r.status===429||/rateLimit|quotaExceeded|RATE_LIMIT/i.test(why))throw{code:'rate_limited'};
+ if(/accessNotConfigured|SERVICE_DISABLED/.test(why))throw{code:'api_off'};
+ throw{code:'tool_error',status:r.status,message:e.message||'HTTP '+r.status}}
+// ---- Calendar: same tool names and arguments as the Claude version
+const CB='https://www.googleapis.com/calendar/v3/',ce=id=>CB+'calendars/'+encodeURIComponent(id)+'/events',iso=s=>new Date(s).toISOString();
+const when=(s,ad,tz)=>ad?{date:s.slice(0,10),dateTime:null,timeZone:null}:{dateTime:s,timeZone:tz,date:null};
+const T={
+ async list_calendars(i){const r=await api(CB+'users/me/calendarList',{q:{maxResults:250,pageToken:i.pageToken}});const c=r.items||[],me=c.find(x=>x.primary);if(me)LS.set('hint',me.id);
+  return{calendars:c.map(x=>({id:x.id,summary:x.summaryOverride||x.summary,color:x.backgroundColor,primary:!!x.primary,role:x.accessRole})),nextPageToken:r.nextPageToken}},
+ async list_events(i){const r=await api(ce(i.calendarId),{q:{singleEvents:true,orderBy:'startTime',timeMin:iso(i.startTime),timeMax:iso(i.endTime),timeZone:i.timeZone,maxResults:i.pageSize,q:i.fullText,pageToken:i.pageToken}});
+  return{accessRole:r.accessRole,events:(r.items||[]).filter(e=>e.eventType!=='workingLocation'),nextPageToken:r.nextPageToken}},
+ create_event(i){const b={summary:i.summary,location:i.location,description:i.description,start:when(i.startTime,i.allDay,i.timeZone),end:when(i.endTime,i.allDay,i.timeZone),recurrence:i.recurrenceData};
+  if(i.useDefaultReminders===false||i.overrideReminders)b.reminders={useDefault:false,overrides:i.overrideReminders||[]};return api(ce(i.calendarId),{method:'POST',body:b})},
+ update_event(i){const b={};for(const k of['summary','location','description'])if(k in i)b[k]=i[k];if(i.startTime){b.start=when(i.startTime,i.allDay,i.timeZone);b.end=when(i.endTime,i.allDay,i.timeZone)}
+  return api(ce(i.calendarId)+'/'+encodeURIComponent(i.eventId),{method:'PATCH',q:{sendUpdates:'all'},body:b})},
+ delete_event(i){return api(ce(i.calendarId)+'/'+encodeURIComponent(i.eventId),{method:'DELETE',q:{sendUpdates:'all'}})}};
+const call=async(_,n,i)=>({payload:await T[n](i)});
+const mcp={callTool:call,watchTool(s,n,i,h){let on=1;const go=()=>{if(document.hidden)return;call(s,n,i).then(r=>on&&h({type:'data',result:r}),e=>on&&h({type:'error',error:e}))},t=setInterval(go,3e5),v=()=>{if(!document.hidden)go()};go();document.addEventListener('visibilitychange',v);return()=>{on=0;clearInterval(t);document.removeEventListener('visibilitychange',v)}}};
+// ---- Tasks
+const TB='https://tasks.googleapis.com/tasks/v1/',te=(l,t)=>TB+'lists/'+encodeURIComponent(l)+'/tasks'+(t?'/'+encodeURIComponent(t):'');
+let lists=[],items=[],ver=0,subs=[],loaded=false,busy=null;
+const emit=()=>{if(loaded)subs.forEach(f=>f())};
+const conv=(t,l,n)=>({id:l.id+'|'+t.id,title:t.title||'(タイトルなし)',notes:t.notes||'',due:(t.due||'').slice(0,10),done:t.status==='completed'?+new Date(t.completed)||1:0,list:l.name,at:n,parent:t.parent||'',shared:!!t.assignmentInfo});
+const lid=n=>(lists.find(l=>l.name===n)||lists[0])?.id,ids=k=>{const i=k.indexOf('|');return[k.slice(0,i),k.slice(i+1)]};
+async function pages(u,q){const o=[];let p,n=0;do{const r=await api(u,{q:{...q,maxResults:100,pageToken:p}});o.push(...(r.items||[]));p=r.nextPageToken}while(p&&n++<50);return o}
+function loadTasks(){return busy??=(async()=>{try{for(let k=0;k<4;k++){const v=ver,seen={},L=(await pages(TB+'users/@me/lists',{})).map(l=>{let n=l.title||'無題';seen[n]=(seen[n]||0)+1;if(seen[n]>1)n+=` (${seen[n]})`;return{id:l.id,name:n}}),R=[];
+  for(const l of L)R.push(...(await pages(te(l.id),{showCompleted:true,showHidden:true})).filter(t=>!t.deleted).sort((a,b)=>a.position<b.position?-1:1).map((t,n)=>conv(t,l,n)));
+  if(v!==ver)continue;lists=L;items=R;loaded=true;G.taskAt=Date.now();break}G.onTask?.('');emit()}catch(e){G.onTask?.(e);throw e}finally{busy=null}})()}
+const rfc=d=>d?d+'T00:00:00.000Z':null;
+async function edit(id,f){let[l,t]=ids(id);const o=items.find(x=>x.id===id);ver++;const b={};
+ for(const k of['title','notes'])if(k in f&&f[k]!==o[k])b[k]=f[k];if('due'in f&&f.due!==o.due)b.due=rfc(f.due);
+ if('done'in f&&!!f.done!==!!o.done)Object.assign(b,f.done?{status:'completed'}:{status:'needsAction',completed:null});
+ let n={...o,...f};items=items.map(x=>x.id===id?n:x);emit();
+ try{if(Object.keys(b).length)await api(te(l,t),{method:'PATCH',body:b});
+  if(f.list&&f.list!==o.list){const to=lid(f.list),r=await api(te(l,t)+'/move',{method:'POST',q:{destinationTasklist:to}});items=items.map(x=>x.id===id?{...n,id:to+'|'+r.id,parent:''}:x);loadTasks().catch(()=>{})}}
+ catch(e){items=items.map(x=>x.id===id?o:x);loadTasks().catch(()=>{});throw e}finally{ver++;emit()}}
+async function insert(v){ver++;const l=lists.find(x=>x.id===lid(v.list));if(!l)throw{code:'needs_reauth'};const b={title:v.title,notes:v.notes||undefined,due:rfc(v.due)||undefined};if(v.done)b.status='completed';
+ const has=v.parent&&items.some(x=>x.id===l.id+'|'+v.parent),r=await api(te(l.id),{method:'POST',q:{parent:has?v.parent:undefined},body:b});ver++;const n=conv(r,l,-Date.now());items=[...items,n];emit();return n.id}
+async function drop(id){ver++;const[l,t]=ids(id);await api(te(l,t),{method:'DELETE'});ver++;items=items.filter(x=>x.id!==id);emit();if(items.some(x=>x.parent===t))loadTasks().catch(()=>{})}
+const taskCol={doc:id=>({id,async set(v){if(id&&items.some(x=>x.id===id))return edit(id,v);this.id=await insert(v)},update:v=>edit(id,v),delete:()=>drop(id)}),
+ onSnapshot(f){subs.push(()=>f({docs:items.map(x=>({id:x.id,data:()=>x})),metadata:{fromCache:false}}));emit()}};
+// ---- diary, notes and settings stay on this device
+const loc=n=>{const K='d:'+n,L=[],all=()=>LS.get(K)||{},w=f=>{const a=all();f(a);LS.set(K,a);L.forEach(x=>x())};addEventListener('storage',e=>{if(e.key===K)L.forEach(x=>x())});
+ return{doc:(id=crypto.randomUUID())=>({id,set:async v=>w(a=>a[id]=v),delete:async()=>w(a=>delete a[id])}),onSnapshot(f){const g=()=>f({docs:Object.entries(all()).map(([id,v])=>({id,data:()=>v})),metadata:{fromCache:false}});L.push(g);g()}}};
+const C={tasks:taskCol,diary:loc('diary'),notes:loc('notes')},merge=(a,b)=>{const o={...a};for(const k in b)o[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])?merge(o[k]||{},b[k]):b[k];return o};
+let pf;const prefs={onSnapshot(f){pf=()=>f({exists:!!LS.get('d:prefs'),data:()=>LS.get('d:prefs'),metadata:{fromCache:false}});pf()},async set(v){LS.set('d:prefs',v);pf()},async update(v){LS.set('d:prefs',merge(LS.get('d:prefs')||{},v));pf()}};
+const poll=()=>{if(!document.hidden&&live())loadTasks().catch(()=>{})};setInterval(poll,3e5);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live()&&!document.querySelector('dialog[open]'))quiet();else poll()});
+window.G={mcp,db:{collection:p=>C[p.split('/').pop()],doc:()=>prefs},live,login,quiet,cid,redir,taskAt:0,loadTasks,
+ error:()=>authErr,setCid(v){LS.set('clientId',v)},used:()=>!!LS.get('used'),lists:()=>lists.map(l=>l.name),kids:id=>items.filter(x=>x.parent&&x.parent===ids(id)[1]&&x.id.startsWith(ids(id)[0]+'|')).length,
+ async addList(n){await api(TB+'users/@me/lists',{method:'POST',body:{title:n}});ver++;await loadTasks()},
+ async logout(){const t=tok?.t;for(const k of['token','used','hint'])LS.del(k);tok=null;if(t)await fetch('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'token='+encodeURIComponent(t)}).catch(()=>{});location.reload()},
+ resume(){const s=sessionStorage.getItem('resume');sessionStorage.removeItem('resume');try{return JSON.parse(s)||{}}catch{return{}}},
+ backup:()=>({app:'techo',v:1,diary:LS.get('d:diary')||{},notes:LS.get('d:notes')||{}}),
+ restore(b){if(b?.app!=='techo')throw 0;let n=0;for(const k of['diary','notes']){const a=LS.get('d:'+k)||{};for(const[i,v]of Object.entries(b[k]||{}))if(v&&typeof v==='object'&&(k!=='diary'||/^\d{4}-\d\d-\d\d$/.test(i))&&!((a[i]?.at||0)>=(v.at||0)&&a[i])){a[i]={title:String(v.title||''),text:String(v.text||''),mood:+v.mood||0,pin:!!v.pin,at:+v.at||0};n++}LS.set('d:'+k,a)}return n}};
+}
