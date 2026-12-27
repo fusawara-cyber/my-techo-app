@@ -36,10 +36,10 @@ const T={
  async get_event(i){return api(ce(i.calendarId)+'/'+encodeURIComponent(i.eventId),{q:{timeZone:i.timeZone}})},
  async list_events(i){const r=await api(ce(i.calendarId),{q:{singleEvents:true,orderBy:'startTime',timeMin:iso(i.startTime),timeMax:iso(i.endTime),timeZone:i.timeZone,maxResults:i.pageSize,q:i.fullText,pageToken:i.pageToken}});
   return{accessRole:r.accessRole,events:(r.items||[]).filter(e=>e.eventType!=='workingLocation'),nextPageToken:r.nextPageToken}},
- create_event(i){const b={summary:i.summary,location:i.location,description:i.description,start:when(i.startTime,i.allDay,i.timeZone),end:when(i.endTime,i.allDay,i.timeZone),recurrence:i.recurrenceData};
+ create_event(i){const b={summary:i.summary,location:i.location,description:i.description,colorId:i.colorId,start:when(i.startTime,i.allDay,i.timeZone),end:when(i.endTime,i.allDay,i.timeZone),recurrence:i.recurrenceData};
   if(i.useDefaultReminders===false||i.overrideReminders)b.reminders={useDefault:false,overrides:i.overrideReminders||[]};return api(ce(i.calendarId),{method:'POST',body:b})},
- update_event(i){const b={};for(const k of['summary','location','description'])if(k in i)b[k]=i[k];if(i.startTime){b.start=when(i.startTime,i.allDay,i.timeZone);b.end=when(i.endTime,i.allDay,i.timeZone)}
-  return api(ce(i.calendarId)+'/'+encodeURIComponent(i.eventId),{method:'PATCH',q:{sendUpdates:'all'},body:b})},
+ update_event(i){const b={};for(const k of['summary','location','description','colorId'])if(k in i)b[k]=i[k];if(i.startTime){b.start=when(i.startTime,i.allDay,i.timeZone);b.end=when(i.endTime,i.allDay,i.timeZone)}
+  return api(ce(i.calendarId)+'/'+encodeURIComponent(i.eventId),{method:'PATCH',q:{sendUpdates:Object.keys(b).some(k=>k!=='colorId')?'all':'none'},body:b})},
  delete_event(i){return api(ce(i.calendarId)+'/'+encodeURIComponent(i.eventId),{method:'DELETE',q:{sendUpdates:'all'}})}};
 const call=async(_,n,i)=>({payload:await T[n](i)});
 const mcp={callTool:call,watchTool(s,n,i,h){let on=1;const go=()=>{if(document.hidden)return;call(s,n,i).then(r=>on&&h({type:'data',result:r}),e=>on&&h({type:'error',error:e}))},t=setInterval(go,3e5),v=()=>{if(!document.hidden)go()};go();document.addEventListener('visibilitychange',v);return()=>{on=0;clearInterval(t);document.removeEventListener('visibilitychange',v)}}};
