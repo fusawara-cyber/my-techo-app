@@ -69,7 +69,7 @@ function setP(p,anim){
  clearTimeout(mt);if(p<1&&on){hideMon();apply(1);$('grid').offsetHeight}
  P=p;const rh=apply(p,anim);if(p>0&&p<1)return;$('agenda').inert=p===1;
  if(p===1){if(on){const m=mon(),h=m.firstElementChild.offsetHeight/MW;if(Math.abs(h-rh)>.01){const x=m.scrollTop/h;m.firstElementChild.style.height=MW*rh+'px';m.scrollTop=x*rh;fill(true)}}
-  else{fitIn($('wks'),rh);const go=()=>{if(P===1&&!on)showMon(mtop?mtop.w:wk0(first(sel)),mtop?mtop.f:0)};anim?mt=setTimeout(go,280):go()}}
+  else{fitIn($('wks'),rh);const go=()=>{if(P===1&&!on)showMon(mtop?mtop.w:wk0(first(sel)),mtop?mtop.f:0)};anim?mt=setTimeout(go,220):go()}}
  else{fitIn($('wks'),rh);if(mtop)mt=setTimeout(()=>{if(P===0&&!g){mtop=null;build();setP(0)}},anim?280:0)}}
 const tkRow=(t,d)=>`<div class="tk${t.done?' dn':''}"><button class="ck" role="checkbox" aria-checked="${!!t.done}" data-a="done" data-v="${esc(t.id)}" aria-label="${esc(t.title)}を完了"></button><button class="b" data-a="task" data-v="${esc(t.id)}">${esc(t.title)}${has1('task',t)}${d&&t.due||t.notes?`<small class="${t.due&&t.due<now()&&!t.done?'late':''}">${d&&t.due?jd(t.due)+' ':''}${esc((t.notes||'').slice(0,60))}</small>`:''}</button></div>`;
 let hits={};
@@ -91,15 +91,17 @@ function step(n){if(P>.5){const m=first(sel,n);toMonth(m.slice(0,7)===now().slic
 let g=null,mute=0;const span=()=>avail()-2*SH();
 function mv(x,y){const dx=x-g.x,dy=y-g.y;if(!g.ax&&Math.hypot(dx,dy)>8)g.ax=Math.abs(dx)>Math.abs(dy)?'x':'y';
  if(g.ax==='y'&&g.mon){g=null;return}
+ // 2-week view: the slightest vertical scroll on the calendar opens the month at once, in either direction
+ if(g.ax==='y'&&g.cal){if(!g.op){g.op=1;snap(1)}return g.ax}
  if(g.ax==='y'){const v=y-g.ly;if(v)g.v=v;g.ly=y;setP(Math.min(.999,Math.max(.001,g.p+dy/span())))}g.dx=dx;return g.ax}
-function fin(){if(!g)return;const q=g;g=null;if(!q.ax)return;mute=Date.now();
+function fin(){if(!g)return;const q=g;g=null;if(!q.ax)return;mute=Date.now();if(q.op)return;
  if(q.ax==='x'){if(Math.abs(q.dx)>45)step(q.dx<0?1:-1);return}
  snap(q.v>1?1:q.v<-1?0:P>.35?1:0)}
 for(const id of['grid','dow','hdl']){const el=$(id);
- el.addEventListener('pointerdown',e=>{if(e.button)return;g={x:e.clientX,y:e.clientY,ly:e.clientY,p:P,v:0,dx:0,mon:id==='grid'&&on}});
+ el.addEventListener('pointerdown',e=>{if(e.button)return;g={x:e.clientX,y:e.clientY,ly:e.clientY,p:P,v:0,dx:0,mon:id==='grid'&&P===1,cal:id!=='hdl'&&P===0}});
  el.addEventListener('pointermove',e=>{if(g&&mv(e.clientX,e.clientY)&&!el.hasPointerCapture(e.pointerId))el.setPointerCapture(e.pointerId)});
  el.addEventListener('pointerup',fin);el.addEventListener('pointercancel',fin)}
-let wh=0;mon().addEventListener('scroll',onMon,{passive:true});$('grid').addEventListener('wheel',e=>{if(on)return;e.preventDefault();if(Date.now()-wh<500||Math.abs(e.deltaY)<8)return;wh=Date.now();if(e.deltaY<0)snap(1)},{passive:false});
+let wh=0;mon().addEventListener('scroll',onMon,{passive:true});$('grid').addEventListener('wheel',e=>{const w=Date.now()-wh<600;if(on&&!w)return;e.preventDefault();if(w||P>0||Math.abs(e.deltaY)<8)return;wh=Date.now();snap(1)},{passive:false});
 const ag=$('agenda');
 ag.addEventListener('touchstart',e=>{if(e.touches.length===1&&ag.scrollTop<=0){const t=e.touches[0];g={x:t.clientX,y:t.clientY,ly:t.clientY,p:P,v:0,dx:0,ag:1}}},{passive:true});
 ag.addEventListener('touchmove',e=>{if(!g?.ag)return;const t=e.touches[0],dx=t.clientX-g.x,dy=t.clientY-g.y;if(!g.ax&&dy<=0&&Math.abs(dy)>=Math.abs(dx)){g=null;return}if(e.cancelable)e.preventDefault();mv(t.clientX,t.clientY)},{passive:false});
