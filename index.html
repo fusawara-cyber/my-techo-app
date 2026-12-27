@@ -54,6 +54,18 @@ section{flex:1;min-height:0;overflow:hidden;padding-top:52px;display:flex;flex-d
 .st{position:absolute;top:24px;height:33px;display:flex;justify-content:center;align-items:center;gap:1px;pointer-events:none}.st svg{flex:0 1 32px;width:32px;max-height:32px}
 .day h2 .sb{margin-left:auto;align-self:center;display:flex;align-items:center;gap:4px;min-height:40px;padding:0 4px;font-size:13px;color:var(--act);font-weight:700}.sb svg{width:32px;height:32px}.sb svg.i{width:22px;height:22px}
 .sg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.sg button{display:grid;justify-items:center;gap:2px;padding:8px 2px 6px;border-radius:14px;font-size:13px;line-height:1.3}.sg svg{width:52px;height:52px}.sg [aria-pressed=true]{background:var(--tint);box-shadow:inset 0 0 0 2px var(--act);font-weight:800}
+#s-cal[data-tv]>:is(#dow,#grid,#hdl,#agenda){display:none}.top #vb{padding:0 9px;margin:0;min-width:46px}.top #vb.on{background:var(--ac);color:#fff}@media(max-width:374px){#s-cal .top h1 small{display:none}}
+.vs{display:grid;gap:8px}.vs button{display:flex;align-items:baseline;gap:12px;min-height:56px;padding:0 18px;align-items:center;border-radius:14px;background:var(--soft);text-align:left}.vs b{font-size:17px;min-width:104px}.vs small{font-size:13px;color:var(--sub)}.vs [aria-pressed=true]{background:var(--tint);box-shadow:inset 0 0 0 2px var(--act)}
+#tg{flex:1;min-height:0;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden}#tg[hidden]{display:none}
+#tgh{display:flex;padding-left:38px;flex:none;touch-action:none}#tgh button{flex:1 1 0;min-width:0;display:grid;justify-items:center;align-content:start;padding:4px 0 3px;font-size:13px;min-height:50px}#tgh small{font-size:12px;font-weight:700;color:var(--sub);line-height:16px}#tgh b{font-size:17px;min-width:28px;line-height:28px;border-radius:14px;text-align:center}#tgh .tdy b{background:var(--ac);color:#fff!important}#tgh i{display:flex;justify-content:center;max-width:100%}#tgh i svg{flex:0 1 20px;width:20px;min-width:0;max-height:20px}
+#tga{flex:none;max-height:30%;overflow-y:auto;border-block:1px solid var(--line);touch-action:pan-y}#tgai{position:relative}.tl{position:absolute;left:0;top:5px;width:34px;text-align:right;font-size:11px;color:var(--sub)}
+#tgb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}#tgi{position:relative;height:1248px;margin:6px 0 40px}
+.th1{position:absolute;left:38px;right:0;border-top:1px solid var(--line);pointer-events:none}.th1 small{position:absolute;right:calc(100% + 4px);top:-8px;font-size:11px;line-height:16px;color:var(--sub)}#tg .tv{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);pointer-events:none}
+.ta,.te{position:absolute;text-align:left;overflow:hidden;border-radius:5px;font-size:11.5px;font-weight:700;line-height:1.3;background:color-mix(in srgb,var(--k) 22%,var(--bg));color:color-mix(in srgb,var(--k) var(--m,66%),var(--ink))}
+.ta{height:22px;padding:0 5px;white-space:nowrap;background:var(--k);color:var(--t,#fff)}.ta.t{background:var(--bg);border:1px solid var(--act);color:var(--act)}
+.te{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:2px 2px 0 6px;box-shadow:inset 3px 0 var(--k),0 0 0 1px var(--bg);z-index:1}.te b{display:block;overflow-wrap:anywhere;line-break:anywhere}.te small{display:block;font-size:11px;font-weight:500}.ta.x,.te.x{text-decoration:line-through;opacity:.55}
+.lf{opacity:.35}.gh1{z-index:4!important;box-shadow:0 6px 18px #0005,inset 0 0 0 2px var(--k,var(--act))!important;pointer-events:none;transform:scale(1.03)}
+#nl{position:absolute;border-top:2px solid var(--sun);z-index:2;pointer-events:none}#nl::before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:4px;background:var(--sun)}
 #hdl{height:26px;flex:none;width:100%;display:grid;place-items:center;border-bottom:1px solid var(--line);touch-action:none}
 #hdl::before{content:"";width:44px;height:5px;border-radius:3px;background:light-dark(#b9c3c8,#566068)}
 .day h2{display:flex;align-items:baseline;gap:8px;margin:0;padding:10px 16px 4px;font-size:14px;color:var(--sub);position:sticky;top:0;background:var(--bg);z-index:1}
@@ -137,17 +149,18 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:12px}
 .two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}.lr{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:700}
 .big{font-size:19px!important;font-weight:700}.err{color:var(--sun);font-size:14px;margin:0;font-weight:700}.inf{font-size:13px;color:var(--sub);margin:0}
 #toast{position:absolute;bottom:84px;left:16px;right:16px;margin:auto;max-width:420px;background:#2b3236;color:#fff;border-radius:12px;padding:6px 8px 6px 16px;display:flex;align-items:center;min-height:48px;z-index:5;font-size:14px}#toast span{flex:1}#toast button{color:#8fe3f3;font-weight:800;min-height:40px;padding:0 10px}
-@keyframes sl{from{transform:translateX(var(--fx));opacity:.3}}#grid.sl{animation:sl .2s ease-out}
+@keyframes sl{from{transform:translateX(var(--fx));opacity:.3}}#grid.sl,#tg.sl{animation:sl .2s ease-out}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #gate{position:absolute;inset:0;z-index:4;background:var(--bg);overflow-y:auto;padding:12vh 24px 32px;display:grid;gap:16px;align-content:start}#gate h1{font-size:34px;line-height:1.1;margin:0;color:var(--act)}#gate p,#gate ol{margin:0}#gate ol{padding-left:1.4em}#gate code{background:var(--soft);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere;user-select:all}#gate .btn{min-height:54px;font-size:17px}
 </style></head><body>
 <div id="app">
 <section id="s-cal">
- <div class="top"><h1 id="ttl"></h1><button data-a="step" data-v="-1" aria-label="前へ"><svg class="i"><path d="M15 5l-7 7 7 7"/></svg></button><button class="td" data-a="today">今日</button><button data-a="step" data-v="1" aria-label="次へ"><svg class="i"><path d="M9 5l7 7-7 7"/></svg></button><button data-a="search" aria-label="検索"><svg class="i"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button></div>
+ <div class="top"><h1 id="ttl"></h1><button class="td" id="vb" data-a="views" aria-label="カレンダーの表示を切り替える">表示</button><button data-a="step" data-v="-1" aria-label="前へ"><svg class="i"><path d="M15 5l-7 7 7 7"/></svg></button><button class="td" data-a="today">今日</button><button data-a="step" data-v="1" aria-label="次へ"><svg class="i"><path d="M9 5l7 7-7 7"/></svg></button><button data-a="search" aria-label="検索"><svg class="i"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button></div>
  <div class="note" id="calnote" hidden><span></span><button data-a="refresh">再試行</button></div>
  <div id="dow"></div><div id="grid"><div id="mon"><div></div></div></div>
  <button id="hdl" data-a="toggle" aria-label="2週間表示と月表示を切り替え"></button>
  <div class="scr" id="agenda"></div>
+ <div id="tg" hidden><div id="tgh"></div><div id="tga"><div id="tgai"></div></div><div id="tgb"><div id="tgi"></div></div></div>
 </section>
 <section id="s-task" hidden><div class="top"><h1>タスク</h1><button data-a="search" aria-label="検索"><svg class="i"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button></div>
  <div class="note" id="tasknote" hidden><span></span><button data-a="refresh">再試行</button></div>

@@ -50,12 +50,12 @@ function fill(again){ // draw only the weeks near the screen
  for(let n=lo;n<=hi;n++){let el=filled.get(n);if(el&&!again)continue;if(!el){el=document.createElement('div');el.className='wk';el.style.top=`calc(var(--rh)*${n})`;m.firstElementChild.append(el);filled.set(n,el)}
   el.innerHTML=wkHtml(plus(org,n*7));fitIn(el,rhv)}}
 function place(w,smooth){ // put week w in the top row
- const m=mon();let n=org&&wk0(org)===org?dif(org,w)/7:-1;
+ if(tv)return;const m=mon();let n=org&&wk0(org)===org?dif(org,w)/7:-1;
  if(n<8||n>MW-14){n=Math.floor(MW/2);org=plus(w,-7*n);filled.forEach(e=>e.remove());filled.clear();smooth=0}
  const y=n*rhv,glide=Date.now()-sc<120;clearTimeout(gt);ex=y;
  if(glide)m.style.overflowY='hidden'; // stops a glide, which would otherwise win over our own scroll
  smooth=smooth&&Math.abs(m.scrollTop-y)>1&&!matchMedia('(prefers-reduced-motion:reduce)').matches;goal=smooth||glide?y:null;m.scrollTo({top:y,behavior:smooth?'smooth':'instant'});if(!smooth)pos=n;
- land=()=>{const mine=goal===y;goal=null;m.style.overflowY='';if(held)return;if(mine){if(Math.abs(m.scrollTop-y)>1){m.scrollTo({top:y,behavior:'instant'});pos=n;fill()}}else if(!P)place(strip)};
+ land=()=>{if(tv){goal=null;m.style.overflowY='';return}const mine=goal===y;goal=null;m.style.overflowY='';if(held)return;if(mine){if(Math.abs(m.scrollTop-y)>1){m.scrollTo({top:y,behavior:'instant'});pos=n;fill()}}else if(!P)place(strip)};
  if(goal!==null)gt=setTimeout(land,smooth?1000:150);
  fill(true)}
 let mf=0,nt=0;
@@ -66,7 +66,7 @@ function onMon(){if(tab!=='cal'||lost)return;const y=mon().scrollTop;pos=y/rhv;s
   for(const el of filled.values())for(const d of el.querySelectorAll('.d')){d.classList.toggle('out',d.dataset.v.slice(0,7)!==sel.slice(0,7));d.classList.toggle('sel',d.dataset.v===sel)}}
  clearTimeout(nt);nt=setTimeout(need,200)})}
 function setP(p,anim){ // 0: two weeks and the list, 1: whole month
- const m=mon(),rh=RH(),was=P;P=p;$('s-cal').classList.toggle('an',!!anim);$('grid').style.height=2*rh+(Math.max(avail(),2*rh)-2*rh)*p+'px';m.style.height=Math.max(avail(),2*rh)+'px';
+ const m=mon(),rh=RH(),was=P;P=p;if(tv)return;$('s-cal').classList.toggle('an',!!anim);$('grid').style.height=2*rh+(Math.max(avail(),2*rh)-2*rh)*p+'px';m.style.height=Math.max(avail(),2*rh)+'px';
  if(rh!==rhv||lost){const f=rh!==rhv&&rhv;rhv=rh;$('grid').style.setProperty('--rh',rh+'px');m.firstElementChild.style.height=MW*rh+'px';if(org){goal=null;m.scrollTo({top:ex=pos*rh,behavior:'instant'});if(f)fill(true)}if(tab==='cal')lost=0}
  $('agenda').inert=p===1;if(was===1&&p<1)drawAgenda(true)}
 const tkRow=(t,d)=>`<div class="tk${t.done?' dn':''}"><button class="ck" role="checkbox" aria-checked="${!!t.done}" data-a="done" data-v="${esc(t.id)}" aria-label="${esc(t.title)}を完了"></button><button class="b" data-a="task" data-v="${esc(t.id)}">${esc(t.title)}${has1('task',t)}${d&&t.due||t.notes?`<small class="${t.due&&t.due<now()&&!t.done?'late':''}">${d&&t.due?jd(t.due)+' ':''}${esc((t.notes||'').slice(0,60))}</small>`:''}</button></div>`;
@@ -79,12 +79,63 @@ function drawAgenda(top){
   ts.map(t=>tkRow(t)).join('')+(es.length||ts.length?'':`<div class="none">予定はありません</div>`)+
   (diary[k]?`<button class="ev" style="--k:var(--act)" data-a="diary" data-v="${k}"><time>日記</time><u></u><span class="dl">${(diary[k].ph||[]).slice(0,3).map(i=>`<img data-p="${esc(i)}" alt="">`).join('')}<span>${esc(diary[k].title||(diary[k].text||'').slice(0,60)||MO[diary[k].mood]?.[0]||'')}</span></span></button>`:'')+'</div>'}
  box.innerHTML=h;PH.show(box);box.scrollTop=top?0:y}
-const draw=top=>{drawGrid();drawAgenda(top);need()};
+const draw=top=>{if(tv){title();drawTime()}else{drawGrid();drawAgenda(top)}need()};
 function snap(p){setP(p,true);place(p?wk0(first(sel)):strip,true)}
 function pick(k){sel=k;const was=P;if(P>0||dif(strip,k)<0||dif(strip,k)>13)strip=wk0(k);draw(true);if(was>0)snap(0)}
 const toMonth=k=>{sel=k;strip=wk0(k);title();place(wk0(first(k)),true);need()};
-function step(n){if(P>.5){const m=first(sel,n);toMonth(m.slice(0,7)===now().slice(0,7)?now():m);return}else{sel=plus(sel,14*n);strip=plus(strip,14*n)}
- draw(true);const g=$('grid');g.style.setProperty('--fx',n*60+'px');g.classList.remove('sl');g.offsetHeight;g.classList.add('sl')}
+function step(n){if(tv){sel=plus(sel,tv*n);draw();slideIn($('tg'),n);return}
+ if(P>.5){const m=first(sel,n);toMonth(m.slice(0,7)===now().slice(0,7)?now():m);return}else{sel=plus(sel,14*n);strip=plus(strip,14*n)}
+ draw(true);slideIn($('grid'),n)}
+function slideIn(el,n){el.style.setProperty('--fx',n*60+'px');el.classList.remove('sl');el.offsetHeight;el.classList.add('sl')}
+// ---- time views: 1 day, 3 days, 1 week. The usual screen (tv=0) is always the one the app starts with.
+let tv=0,dr=null,tgFresh=0;const HH=52,GW=38,TV=[[0,'いつもの画面','2週間とリスト、月'],[1,'1日','時間の目盛りつき'],[3,'3日','時間の目盛りつき'],[7,'1週間','時間の目盛りつき']];
+const day0=()=>tv===7?wk0(sel):sel,mid=k=>+new Date(k+'T00:00:00'),longEv=e=>e.ad||e.e-e.s>=864e5,mins=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()},at=(k,m)=>{const d=new Date(k+'T00:00:00');d.setMinutes(m);return+d};
+const moveText=(n,e)=>jd(n.d0)+(e.ad?'':' '+hm(n.s));
+function setView(n){tv=n;P=0;$('s-cal').toggleAttribute('data-tv',!!n);$('tg').hidden=!n;$('vb').textContent=n?['','1日','','3日','','','','週'][n]:'表示';$('vb').classList.toggle('on',!!n);if(n){lost=1;tgFresh=1}else strip=wk0(sel);draw(true)}
+function drawTime(){
+ const n=tv,a=day0(),z=plus(a,n-1),days=Array.from({length:n},(_,i)=>plus(a,i)),X=i=>`calc(${GW}px + (100% - ${GW}px)*${i/n})`,WD=c=>`calc((100% - ${GW}px)*${c/n} - 2px)`,evl=all().filter(e=>e.d0<=z&&e.d1>=a);hits={};for(const e of evl)hits[e.cal+'|'+e.id]=e;
+ $('tgh').innerHTML=days.map(k=>{const g=D(k).getDay(),ho=hol(k);return`<button data-a="tday" data-v="${k}" class="${k===now()?'tdy':''}" aria-label="${jd(k)} ${ho}"><small class="${g===0||ho?'sun':g===6?'sat':''}">${W[g]}</small><b class="${g===0||ho?'sun':g===6?'sat':''}">${D(k).getDate()}</b><i>${(stamps[k]||[]).map(STAMP.svg).join('')}</i></button>`}).join('');
+ // all-day row: all-day and multi-day events, tasks with a due date
+ const it=[...evl.filter(longEv).sort((x,y)=>x.s-y.s||y.e-x.e).map(e=>({a:e.d0<a?a:e.d0,b:e.d1>z?z:e.d1,e})),...tasks.filter(t=>t.due>=a&&t.due<=z&&!t.done).map(t=>({a:t.due,b:t.due,t}))],lane=[];
+ $('tgai').innerHTML=it.map(x=>{const i=dif(a,x.a),j=dif(a,x.b);let l=0;while(lane[l]?.some((v,k)=>v&&k>=i&&k<=j))l++;lane[l]??=[];for(let k=i;k<=j;k++)lane[l][k]=1;const id=x.e?x.e.cal+'|'+x.e.id:x.t.id;
+  return`<button class="ta ${x.t?'t':''} ${x.e?.no?'x':''}" data-a="${x.e?'ev':'task'}" data-v="${esc(id)}" data-m="${x.e?'e':'t'}" style="${x.e?kst(ecol(x.e)):''};left:${X(i)};width:${WD(j-i+1)};top:${2+l*24}px">${esc((x.e||x.t).title)}</button>`}).join('')+'<span class="tl">終日</span>';
+ $('tgai').style.height=Math.max(1,lane.length)*24+4+'px';
+ // hours
+ let h='';for(let i=1;i<24;i++)h+=`<span class="th1" style="top:${i*HH}px"><small>${i}:00</small></span>`;
+ days.forEach((k,i)=>{const s0=mid(k),s1=mid(plus(k,1)),l=evl.filter(e=>!longEv(e)&&e.s<s1&&(e.e>s0||e.s===e.e&&e.s>=s0)).map(e=>{const y=e.s<s0?0:mins(e.s),b=e.e>=s1?1440:mins(e.e);return{e,y,b:Math.max(b,y+24)}}).sort((p,q)=>p.y-q.y||q.b-p.b);
+  let grp=[],end=-1;const flush=()=>{const cols=[];for(const x of grp){let c=0;while(cols[c]>x.y)c++;cols[c]=x.b;x.c=c}for(const x of grp){const w=1/cols.length,e=x.e,H=(x.b-x.y)/60*HH-1;h+=`<button class="te ${e.no?'x':''}" data-a="ev" data-v="${esc(e.cal+'|'+e.id)}" data-m="e" data-k="${k}" style="${kst(ecol(e))};left:${X(i+x.c*w)};width:${WD(w)};top:${x.y/60*HH}px;height:${H}px"><b>${esc(e.title)}</b>${H>38?`<small>${hm(e.s)}${n<7?'–'+hm(e.e):''}</small>`:''}${n<7&&H>56&&e.loc?`<small>${esc(e.loc)}</small>`:''}</button>`}grp=[]};
+  for(const x of l){if(x.y>=end&&grp.length)flush();grp.push(x);end=grp.length===1?x.b:Math.max(end,x.b)}flush();if(i)h+=`<span class="tv" style="left:${X(i)}"></span>`});
+ $('tgi').innerHTML=h+'<span id="nl" hidden></span>';nowLine();if(dr)dress();
+ if(tgFresh&&tab==='cal'){tgFresh=0;$('tgb').scrollTop=(a<=now()&&now()<=z?Math.max(0,mins(Date.now())/60-1.5):8)*HH-6}}
+function nowLine(){const l=$('nl');if(!l||!tv)return;const i=dif(day0(),now());l.hidden=i<0||i>=tv;l.style.cssText=`top:${mins(Date.now())/60*HH}px;left:calc(${GW}px + (100% - ${GW}px)*${i/tv});width:calc((100% - ${GW}px)*${1/tv})`}
+// ---- moving events: hold and drag (touch) or drag (mouse)
+function spot(x,y){const b=$('tgi').getBoundingClientRect(),c=Math.floor((x-b.left-GW)/((b.width-GW)/tv));return{k:plus(day0(),Math.min(tv-1,Math.max(0,c))),m:(y-b.top)/HH*60}}
+function lift(el,x,y){const ev=el.dataset.m==='e',o=ev?hits[el.dataset.v]:tasks.find(t=>t.id===el.dataset.v);if(!o)return;if(ev&&!canW(o.cal)){toast('このカレンダーは閲覧専用なので、動かせません。');return}
+ const p=spot(x,y),row=!ev||longEv(o);dr={o,ev,row,key:el.dataset.v,k0:p.k,off:row?0:dif(o.d0,p.k)*1440+p.m-mins(o.s),x,y,x0:x,y0:y,gh:el.cloneNode(true),fl:Date.now()};
+ dr.gh.removeAttribute('data-a');dr.gh.removeAttribute('data-v');dr.gh.classList.add('gh1');navigator.vibrate?.(15);dress();drag(x,y);tick()}
+function dress(){for(const b of $('tg').querySelectorAll('[data-m]:not(.gh1)'))b.classList.toggle('lf',b.dataset.v===dr.key);$(dr.row?'tgai':'tgi').append(dr.gh)}
+function drag(x,y){const d=dr;d.x=x;d.y=y;if(Math.hypot(x-d.x0,y-d.y0)>6)d.mv=1;const p=spot(x,y),o=d.o,a=day0(),L=i=>`calc(${GW}px + (100% - ${GW}px)*${i/tv})`,G=d.gh.style;
+ if(d.row){const t=dif(d.k0,p.k),d0=plus(d.ev?o.d0:o.due,t),d1=plus(d.ev?o.d1:o.due,t),i=Math.max(0,dif(a,d0)),j=Math.min(tv-1,dif(a,d1));d.n=d.ev?{d0,d1,s:o.ad?+D(d0):at(d0,mins(o.s)),e:o.ad?+D(plus(d1,1)):at(plus(d0,dif(o.d0,key(o.e))),mins(o.e))}:{d0};G.left=L(i);G.width=`calc((100% - ${GW}px)*${(j-i+1)/tv} - 2px)`}
+ else{const m=Math.min(1425,Math.max(d.off>=1440?-1425:0,Math.round((p.m-d.off)/15)*15)),s=at(p.k,m),e=s+(o.e-o.s),i=dif(a,p.k);d.n={s,e,d0:key(s),d1:key(Math.max(s,e-1))};const t=Math.max(0,m),b=Math.min(1440,m+(o.e-o.s)/6e4);
+  G.left=L(i);G.width=`calc((100% - ${GW}px)*${1/tv} - 2px)`;G.top=t/60*HH+'px';G.height=Math.max(24,b-t)/60*HH-1+'px';d.gh.innerHTML=`<b>${hm(s)}–${hm(e)}</b><small>${esc(o.title)}</small>`}}
+function tick(){if(!dr)return;const b=$('tgb'),r=b.getBoundingClientRect(),d=dr,t=Date.now();
+ if(!d.row&&d.mv){const v=d.y<r.top+44?-(r.top+44-d.y)/5:d.y>r.bottom-44?(d.y-r.bottom+44)/5:0;if(v){b.scrollTop+=Math.max(-12,Math.min(12,v));drag(d.x,d.y)}}
+ // resting at the left or right edge turns the page
+ const e=!d.mv?0:d.x<r.left+22?-1:d.x>r.right-14?1:0;if(e!==d.ed){d.ed=e;d.fl=t}else if(e&&t-d.fl>750){d.fl=t+150;sel=plus(sel,e*tv);title();drawTime();drag(d.x,d.y);need()}
+ requestAnimationFrame(tick)}
+function drop(ok){const d=dr;dr=null;mute=Date.now();d.gh.remove();const n=d.n,o=d.o;if(ok&&d.mv){if(!d.ev){if(n.d0!==o.due)moveTask(o,n.d0)}else if(n.s!==o.s){if(o.att)open('mv',{e:o,n});else moveEv(o,n);return dlg.open&&draw()}}draw()}
+async function moveEv(e,n,back){const old={s:e.s,e:e.e,d0:e.d0,d1:e.d1},set=v=>{evs[e.cal]=(evs[e.cal]||[]).map(x=>x.id===e.id?{...x,...v}:x);redraw()};set(n);
+ try{await mcp.callTool(GC,'update_event',{calendarId:e.cal,eventId:e.id,timeZone:TZ,allDay:e.ad,startTime:e.ad?n.d0+'T00:00:00':`${key(n.s)}T${hm(n.s)}:00`,endTime:e.ad?plus(n.d1,1)+'T00:00:00':`${key(n.e)}T${hm(n.e)}:00`})}catch(x){set(old);toast('移動できませんでした。'+em(x));return}
+ back?toast('元に戻しました。'):toast(moveText(n,e)+' に移動しました。'+(e.rec?'（この回だけ）':''),()=>moveEv({...e,...n},old,1));reload(e.cal).catch(()=>{})}
+async function moveTask(t,due){try{await put('tasks',t.id,{...bare(t),due});toast(jd(due)+' に移動しました。',()=>put('tasks',t.id,bare(t)).catch(()=>toast('元に戻せませんでした。')))}catch(x){toast('移動できませんでした。')}redraw()}
+{const T=$('tg');T.addEventListener('contextmenu',e=>e.preventDefault());
+ // touch listeners sit on the touched element itself: they keep firing even after a redraw removes it
+ T.addEventListener('touchstart',e=>{if(dr||e.touches.length>1)return;const o=e.touches[0],q=e.target,el=q.closest('[data-m]'),x=o.clientX,y=o.clientY;let ax='',dx=0,X=x,Y=y;const tm=el&&setTimeout(()=>{if(!ax)lift(el,X,Y)},350),off=()=>{clearTimeout(tm);q.removeEventListener('touchmove',mvt);q.removeEventListener('touchend',end);q.removeEventListener('touchcancel',can)};
+  const mvt=e=>{const c=e.touches[0];X=c.clientX;Y=c.clientY;if(dr){if(e.cancelable)e.preventDefault();drag(X,Y);return}dx=X-x;if(!ax&&Math.hypot(dx,Y-y)>8){ax=Math.abs(dx)>Math.abs(Y-y)?'x':'y';clearTimeout(tm)}if(ax==='x'&&e.cancelable)e.preventDefault()},
+  end=e=>{off();if(dr){if(e.cancelable)e.preventDefault();drop(true)}else if(ax==='x'){mute=Date.now();if(Math.abs(dx)>45)step(dx<0?1:-1)}},can=()=>{off();if(dr)drop(false)};
+  q.addEventListener('touchmove',mvt,{passive:false});q.addEventListener('touchend',end,{passive:false});q.addEventListener('touchcancel',can)},{passive:true});
+ T.addEventListener('mousedown',e=>{const el=e.target.closest('[data-m]');if(!el||e.button||dr)return;const x=e.clientX,y=e.clientY;e.preventDefault();const m=e=>{if(!dr&&Math.hypot(e.clientX-x,e.clientY-y)>5)lift(el,x,y);if(dr)drag(e.clientX,e.clientY)},u=()=>{removeEventListener('mousemove',m);removeEventListener('mouseup',u);if(dr)drop(true)};addEventListener('mousemove',m);addEventListener('mouseup',u)});
+ addEventListener('keydown',e=>{if(e.key==='Escape'&&dr)drop(false)})}
 // ---- gestures
 let g=null,mute=0;const span=()=>avail()-2*rhv;
 function mv(x,y){const dx=x-g.x,dy=y-g.y;if(!g.ax&&Math.hypot(dx,dy)>8)g.ax=Math.abs(dx)>Math.abs(dy)?'x':'y';
@@ -114,7 +165,7 @@ const inp=(id,w,tok)=>({calendarId:id,startTime:w+'T00:00:00',endTime:first(w,6)
 async function take(id,w,r){if(w!==win)return;let q=r.payload,list=[...(q?.events||[])],n=0;roles[id]=q?.accessRole||roles[id];
  while(q?.nextPageToken&&n++<8){q=(await mcp.callTool(GC,'list_events',inp(id,w,q.nextPageToken))).payload;list.push(...(q?.events||[]))}
  if(w!==win)return;evs[id]=list.filter(e=>e.status!=='cancelled').map(e=>norm(e,id)).filter(Boolean);syncAt=Math.max(syncAt,r.cache?.storedAt||Date.now());err('');soon()}
-let sn;const soon=()=>{clearTimeout(sn);sn=setTimeout(()=>{if(g)return soon();if(tab==='cal')draw();else if(tab==='more'&&!$('mbody').contains(document.activeElement))drawMore()},60)};
+let sn;const soon=()=>{clearTimeout(sn);sn=setTimeout(()=>{if(g||dr)return soon();if(tab==='cal')draw();else if(tab==='more'&&!$('mbody').contains(document.activeElement))drawMore()},60)};
 function need(){ // keep six months around the shown one watched
  if(!mcp||!cals.length)return;if(win&&sel>=first(win,1)&&sel<first(win,5))return;const w=first(sel,-2);win=w;offs.forEach(f=>f());
  offs=cals.map(c=>mcp.watchTool(GC,'list_events',inp(c.id,w),v=>{if(v.type==='data')take(c.id,w,v.result).catch(e=>err(em(e)));else{if(/not_granted|needs_reauth|server_not_connected|blocked/.test(v.error.code)){delete evs[c.id];soon()}err(em(v.error))}},{cache:{staleTime:60000,gcTime:864e5},refetchInterval:300000}))}
@@ -182,7 +233,7 @@ function drawMore(){const w=cals.filter(c=>canW(c.id)),dc=defCal();
  <h2 class="gh">日記・ノート・スタンプのバックアップ</h2><p class="inf" style="padding:4px 16px">日記、ノート、写真、スタンプはこの端末の中だけにあります。ときどき書き出して保管してください。<span id="pst"></span></p><div class="row"><button class="btn s" data-a="backup" style="flex:1">書き出す</button><button class="btn s" data-a="restore" style="flex:1">読み込む</button><input type="file" id="rf" accept="application/json,.json" hidden></div>`;stat()}
 const stat=()=>PH.stat().then(s=>{if($('pst')&&s.n)$('pst').textContent=`写真 ${s.n}枚（約${Math.max(1,Math.round(s.mb))}MB）`}).catch(()=>{});
 const defCal=()=>{const w=cals.filter(c=>canW(c.id));return(w.find(c=>c.id===prefs.defCal)||w[0])?.id||''};
-function redraw(){if(tab==='cal'){if(!g)draw()}else({task:drawTasks,diary:drawDiary,more:drawMore})[tab]()}
+function redraw(){if(tab==='cal'){if(!g&&!dr)draw()}else({task:drawTasks,diary:drawDiary,more:drawMore})[tab]()}
 function go(t){if(t!==tab)lost=1;tab=t;for(const x of['cal','task','diary','more'])$('s-'+x).hidden=x!==t;for(const b of document.querySelectorAll('nav [data-a=tab]')){b.classList.toggle('on',b.dataset.v===t);b.toggleAttribute('aria-current',b.dataset.v===t)}redraw()}
 let tt;function toast(m,undo){const t=$('toast');t.hidden=false;t.firstElementChild.textContent=m;const b=t.lastElementChild;b.textContent=undo?'元に戻す':'閉じる';b.onclick=()=>{t.hidden=true;undo?.()};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6000)}
 // ---- sheets
@@ -204,6 +255,8 @@ function open(kind,o,vals,ex){sheet={kind,o,ph:[...(ex?.ph||o.ph||[])],ln:[...(e
  if(kind==='note')h=head('<h2>ノート</h2>')+`<p class="err" id="er" hidden></p><input class="big nb" id="f-title" placeholder="タイトル" aria-label="タイトル" value="${esc(o.title)}"><div id="lks"></div><textarea class="nb" id="f-text" rows="11" aria-label="本文" placeholder="本文">${esc(o.text)}</textarea><div id="phs"></div><label class="lr">一覧の上に固定<input type="checkbox" id="f-pin" ${o.pin?'checked':''}></label>${nw?'':rm()}`;
  if(kind==='list')h=head('<h2>新しいリスト</h2>')+`<p class="err" id="er" hidden></p><input class="big" id="f-title" placeholder="リスト名" aria-label="リスト名" maxlength="40">`;
  if(kind==='calcol'){const c=cals.find(c=>c.id===o.id),k=colr(o.id);h=head(`<h2>${esc(c?.name||'カレンダー')}の色</h2>`,'')+`<p class="inf">このカレンダーの予定が、まとめてこの色になります。色を個別に決めた予定はそのままです。</p><div class="cs cw">${CC.map((x,i)=>`<button type="button" style="--k:${x}" data-a="ccol" data-v="${x}" aria-pressed="${x===k.toLowerCase()}" aria-label="色${i+1}"></button>`).join('')}</div><label class="lr">ほかの色を自由に選ぶ<input type="color" id="cc" value="${k}"></label><button type="button" class="btn s" data-a="ccol" data-v="">Googleカレンダーの色に戻す</button>`}
+ if(kind==='views')h=head('<h2>カレンダーの表示</h2>','')+`<div class="vs">${TV.map(([v,n,d])=>`<button type="button" data-a="setview" data-v="${v}" aria-pressed="${v===tv}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;
+ if(kind==='mv')h=head('<h2>予定の移動</h2>','')+`<p class="inf">「${esc(o.e.title)}」を ${moveText(o.n,o.e)} に移動します。</p><p class="inf">ほかの参加者がいます。移動すると、参加者に通知されます。</p><button type="button" class="btn" data-a="mvok">移動して知らせる</button>`;
  if(kind==='stamp')h=head(`<h2>${jd(o.k)}のスタンプ</h2>`,'')+`<p class="err" id="er" hidden></p><p class="inf">1日に3つまで貼れます。もう一度押すとはがします。</p>${STAMPS.map(([n,l])=>`<h3 class="gh" style="padding:4px 0 0">${n}</h3><div class="sg">${l.map(([i,t])=>`<button type="button" data-a="paste" data-v="${i}" aria-pressed="${!!stamps[o.k]?.includes(i)}">${STAMP.svg(i)}${t}</button>`).join('')}</div>`).join('')}`;
  if(kind==='search')h=head('<h2>検索</h2>','検索')+`<p class="err" id="er" hidden></p><input class="big" id="f-q" type="search" placeholder="予定・タスク・日記・ノート" aria-label="検索する言葉"><p class="inf">予定は前後1年が対象です。</p><div id="res" style="margin:0 -16px;min-height:30vh"></div>`;
  dlg.innerHTML=`<form id="fm" novalidate>${h}</form>`;if(vals)for(const[i,v]of vals){const e=$(i);if(e)/checkbox|radio/.test(e.type)?e.checked=v:e.value=v}
@@ -255,7 +308,7 @@ async function find(){const q=V('q').trim(),l=q.toLowerCase(),R=$('res'),has=(..
  const T=tasks.filter(t=>has(t.title,t.notes)),K=Object.keys(diary).filter(k=>has(diary[k].title||'',diary[k].text)).sort().reverse(),N=notes.filter(n=>has(n.title,n.text)),r=(a,v,t,s,c)=>`<button class="ev" style="--k:${c};grid-template-columns:5px 1fr" data-a="${a}" data-v="${esc(v)}"><u></u><span>${esc(t)}<small>${esc(s)}</small></span></button>`,sec=(n,x)=>x.length?`<h3 class="gh">${n}</h3>`+x.join(''):'';
  R.innerHTML=(bad?'<p class="err" style="padding:0 16px">一部のカレンダーは検索できませんでした。</p>':'')+(sec('予定',E.slice(0,100).map(e=>r('jump',e.d0,e.title,D(e.d0).getFullYear()+'年'+jd(e.d0)+(e.ad?'':' '+hm(e.s)),ecol(e))))+sec('タスク',T.map(t=>r('task',t.id,t.title,t.due?jd(t.due):'期限なし','var(--act)')))+sec('日記',K.map(k=>r('diary',k,diary[k].title||diary[k].text.slice(0,60)||'写真の日記',jd(k),'var(--act)')))+sec('ノート',N.map(n=>r('note',n.id,n.title||'無題',(n.text||'').slice(0,50),'var(--act)')))||'<div class="emp">見つかりませんでした。</div>')}
 // ---- actions
-const A={tab:v=>go(v),step:v=>step(+v),today(){if(P>.5)return toMonth(now());sel=now();strip=wk0(sel);draw(true)},toggle(){snap(P>.5?0:1)},pick,
+const A={tab:v=>v==='cal'&&tab==='cal'&&tv?setView(0):go(v),views(){open('views',{})},setview(v){dlg.close();setView(+v)},tday(v){sel=v;setView(1)},mvok(){const{e,n}=sheet.o;dlg.close();moveEv(e,n)},step:v=>step(+v),today(){if(tv){sel=now();tgFresh=1;return draw()}if(P>.5)return toMonth(now());sel=now();strip=wk0(sel);draw(true)},toggle(){snap(P>.5?0:1)},pick,
  signin(){const v=$('gcid').value.trim();if(!G.cid()||v){if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)){$('gerr').hidden=false;$('gerr').textContent='クライアント IDの形が正しくありません。「….apps.googleusercontent.com」で終わる値を貼り付けてください。';return}G.setCid(v)}G.login()},
  login(){G.login()},logout(_,b){if(!b.dataset.y){b.dataset.y=1;b.textContent='もう一度押す';return}G.logout()},
  async backup(_,b){if(b.disabled)return;b.disabled=true;b.textContent='準備中…';let blob;try{blob=await PH.backup(G.backup(),G.photos())}catch{toast('書き出せませんでした。');return}finally{b.disabled=false;b.textContent='書き出す'}
@@ -285,11 +338,11 @@ $('mbody').addEventListener('change',e=>{const t=e.target;let o;if(t.dataset.h)o
  patch(o)});
 function patch(o){if(prefsOk){for(const k in o)prefs={...prefs,[k]:typeof o[k]==='object'?{...prefs[k],...o[k]}:o[k]};strip=wk0(sel);theme()}setPref(o)}
 let rz;const ro=new ResizeObserver(()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(()=>{if(tab==='cal'&&!g)setP(P)})});ro.observe($('app'));
-let td=now();setInterval(()=>{if(td!==now()){td=now();redraw()}},60000);
+let td=now();setInterval(()=>{nowLine();if(td!==now()){td=now();redraw()}},60000);
 // ---- start
-function start(d={}){if(d.sel){sel=d.sel;strip=d.strip;P=d.P>.5?1:0;tl=d.tl;dm=d.dm;$('qat').value=d.qa||''}theme();go(d.tab||'cal');
+function start(d={}){if(d.sel){sel=d.sel;strip=d.strip;P=d.P>.5?1:0;tl=d.tl;dm=d.dm;$('qat').value=d.qa||''}theme();go(d.tab||'cal');if(d.tv)setView(d.tv);
  mcp=G.mcp;openDb();Promise.allSettled([loadCals(),G.loadTasks()]).then(()=>{if(d.sheet&&!dlg.open)open(d.sheet.kind,d.sheet.o,d.sheet.v,d.sheet)});if(!d.sheet){const u=G.photos();if(u.size)PH.clean(u).catch(()=>{})}}
-G.save=()=>({tab,sel,strip,P,tl,dm,qa:$('qat').value,sheet:sheet&&{...sheet,v:vals()}});
+G.save=()=>({tv,tab,sel,strip,P,tl,dm,qa:$('qat').value,sheet:sheet&&{...sheet,v:vals()}});
 G.onTask=e=>{const n=$('tasknote');n.hidden=!e;if(e){n.firstElementChild.textContent=em(e);n.lastElementChild.textContent=G.live()?'再試行':'ログイン'}if(tab==='more')soon()};
 document.addEventListener('change',async e=>{if(e.target.id!=='rf')return;try{toast('読み込んでいます…');const r=await PH.restore(e.target.files[0],G.restore);sessionStorage.setItem('msg',`${r.n}件と写真${r.photos}枚を読み込みました。`);location.reload()}catch{toast('このファイルは読み込めませんでした。')}});
 if(!G.quiet()){if(G.live()||G.used()&&G.cid()&&!G.error()){start(G.resume());navigator.storage?.persist?.();const m=sessionStorage.getItem('msg');if(m){sessionStorage.removeItem('msg');toast(m)}}
