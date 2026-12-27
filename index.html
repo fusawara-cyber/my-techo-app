@@ -24,8 +24,9 @@ button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulati
 :focus-visible{outline:2px solid var(--act);outline-offset:-2px}
 svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 #app{height:100%;max-width:760px;margin:auto;background:var(--bg);display:flex;flex-direction:column;position:relative}
-section{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
-.top{background:var(--bg);color:var(--ink);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:2px;height:52px;padding:0 6px 0 16px;flex:none}
+section{flex:1;min-height:0;overflow:hidden;padding-top:52px;display:flex;flex-direction:column}
+/* iOS 26+: a Home Screen app gets a system blur over its top edge unless an opaque, full-width position:fixed bar sits there. Keep this fixed and opaque. */
+.top{position:fixed;top:0;left:0;right:0;z-index:3;max-width:760px;margin:0 auto;background:var(--bg);color:var(--ink);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:2px;height:52px;padding:0 6px 0 16px;flex:none}
 .top h1{font-size:22px;font-weight:800;margin:0;flex:1;line-height:1;white-space:nowrap}
 .top h1 small{font-size:14px;font-weight:700;margin-right:6px}
 .top button{height:44px;min-width:40px;display:grid;place-items:center;border-radius:22px}
