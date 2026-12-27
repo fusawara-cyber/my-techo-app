@@ -7,17 +7,17 @@ let tok=LS.get('token'),authErr='';
 const live=()=>!!tok&&tok.exp>Date.now()+60000;
 // ---- login: full-page redirect, so it also works from the home screen
 function login(silent){
- const st=crypto.randomUUID();sessionStorage.setItem('oauth',st);if(silent)sessionStorage.setItem('silentAt',Date.now());
+ const st=crypto.randomUUID();sessionStorage.setItem('oauth',st);if(silent)LS.set('silentAt',Date.now());
  try{const s=G.save?.();if(s)sessionStorage.setItem('resume',JSON.stringify(s))}catch{}
  const q={client_id:cid(),redirect_uri:redir,response_type:'token',scope:SC.join(' '),state:st,include_granted_scopes:'false'},h=LS.get('hint');
  if(silent)q.prompt='none';if(h)q.login_hint=h;location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams(q))}
 {const p=new URLSearchParams(location.hash.slice(1));if(p.has('state')){history.replaceState(null,'',redir);const ok=p.get('state')===sessionStorage.getItem('oauth');sessionStorage.removeItem('oauth');
  if(ok&&p.has('access_token')){const g=(p.get('scope')||'').split(' ');
-  if(SC.every(s=>g.includes(s))){tok={t:p.get('access_token'),exp:Date.now()+(+p.get('expires_in')||3600)*1000};LS.set('token',tok);LS.set('used',1)}
+  if(SC.every(s=>g.includes(s))){tok={t:p.get('access_token'),exp:Date.now()+(+p.get('expires_in')||3600)*1000};LS.set('token',tok);LS.set('used',1);LS.del('silentAt')}
   else authErr='カレンダーとToDoの両方の許可が必要です。もう一度ログインし、すべての項目にチェックを入れてください。'}
  else if(ok&&!/^(interaction_required|login_required|consent_required|account_selection_required)$/.test(p.get('error')))authErr=p.get('error')==='access_denied'?'ログインが許可されませんでした。':'ログインできませんでした（'+(p.get('error')||'').slice(0,60)+'）。'}}
-// renew quietly while Google still knows the person; at most once every 5 minutes
-const quiet=()=>{if(live()||!cid()||!LS.get('used')||authErr||Date.now()-(+sessionStorage.getItem('silentAt')||0)<3e5||!navigator.onLine)return false;login(true);return true};
+// renew quietly while Google still knows the person; at most once every 5 minutes (kept in localStorage: losing it would loop forever)
+const quiet=()=>{if(live()||!cid()||!LS.get('used')||authErr||Math.abs(Date.now()-(LS.get('silentAt')||0))<3e5||!navigator.onLine)return false;login(true);return true};
 async function api(url,{method='GET',q,body}={}){
  if(!live())throw{code:'needs_reauth'};let r;const u=new URL(url);for(const k in q||{})if(q[k]!==undefined&&q[k]!=='')u.searchParams.set(k,q[k]);
  try{r=await fetch(u,{method,cache:'no-store',headers:{Authorization:'Bearer '+tok.t,...(body?{'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)})}catch{throw{code:'offline'}}
@@ -77,7 +77,7 @@ window.G={mcp,db:{collection:p=>C[p.split('/').pop()],doc:()=>prefs},live,login,
  error:()=>authErr,setCid(v){LS.set('clientId',v)},used:()=>!!LS.get('used'),lists:()=>lists.map(l=>l.name),kids:id=>items.filter(x=>x.parent&&x.parent===ids(id)[1]&&x.id.startsWith(ids(id)[0]+'|')).length,
  async addList(n){await api(TB+'users/@me/lists',{method:'POST',body:{title:n}});ver++;await loadTasks()},
  async logout(){const t=tok?.t;for(const k of['token','used','hint'])LS.del(k);tok=null;if(t)await fetch('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'token='+encodeURIComponent(t)}).catch(()=>{});location.reload()},
- resume(){const s=sessionStorage.getItem('resume'),d=LS.get('draft');sessionStorage.removeItem('resume');LS.del('draft');try{return JSON.parse(s)||(d&&Date.now()-d.t<2592e5?d.s:{})}catch{return{}}},
+ resume(){const s=sessionStorage.getItem('resume'),d=LS.get('draft');sessionStorage.removeItem('resume');LS.del('draft');try{const r=JSON.parse(s);return!r?.sheet&&d&&Date.now()-d.t<2592e5?d.s:r||{}}catch{return{}}},
  draft(s){try{s?LS.set('draft',{t:Date.now(),s}):LS.del('draft')}catch{}},
  photos(){const o=new Set();for(const k of['diary','notes'])for(const v of Object.values(LS.get('d:'+k)||{}))for(const i of v.ph||[])o.add(i);return o},
  backup:()=>({app:'techo',v:1,diary:LS.get('d:diary')||{},notes:LS.get('d:notes')||{},stamps:LS.get('d:stamps')||{}}),

@@ -37,12 +37,13 @@ function bars(w){
 // Touching it therefore scrolls at once, and the first scroll makes #grid grow while the finger keeps moving it.
 const MW=521;let org='',filled=new Map(),pos=0,ex=0,goal=null,gt=0,rhv=0,lost=0,held=0,sc=0,land; // pos: rows scrolled; ex: where we last put it; goal: end of our own smooth scroll
 const RH=()=>Math.max(60,avail()/6),mon=()=>$('mon');
-const wkHtml=w=>{const b=bars(w),t=now();return`<div class="days">${[0,1,2,3,4,5,6].map(n=>{const k=plus(w,n),g=D(k).getDay(),ho=hol(k),d=D(k).getDate();return`<button class="d${k.slice(0,7)!==sel.slice(0,7)?' out':''}${k===sel?' sel':''}${k===t?' tdy':''}" data-a="pick" data-v="${k}" aria-label="${jd(k)} ${ho} ${b.use[n].length}件 ${(stamps[k]||[]).map(STAMP.name).join(' ')}"><b class="${g===0||ho?'sun':g===6?'sat':''}">${d===1?D(k).getMonth()+1+'/1':d}</b><i class="${diary[k]?'dy':''}" data-u="${b.use[n]}"></i></button>`}).join('')}</div>${b.h}`};
+const wd=g=>g===6?' d6':g?'':' d0'; // very light Saturday and Sunday background
+const wkHtml=w=>{const b=bars(w),t=now();return`<div class="days">${[0,1,2,3,4,5,6].map(n=>{const k=plus(w,n),g=D(k).getDay(),ho=hol(k),d=D(k).getDate();return`<button class="d${k.slice(0,7)!==sel.slice(0,7)?' out':''}${k===sel?' sel':''}${k===t?' tdy':''}${wd(g)}" data-a="pick" data-v="${k}" aria-label="${jd(k)} ${ho} ${b.use[n].length}件 ${(stamps[k]||[]).map(STAMP.name).join(' ')}"><b class="${g===0||ho?'sun':g===6?'sat':''}">${d===1?D(k).getMonth()+1+'/1':d}</b><i class="${diary[k]?'dy':''}" data-u="${b.use[n]}"></i></button>`}).join('')}</div>${b.h}`};
 function fitIn(el,rh){const fit=Math.max(1,Math.floor((rh-24)/17));for(const c of el.querySelectorAll('.c'))c.classList.toggle('hid',+c.dataset.l>=fit);
  for(const i of el.querySelectorAll('.d i')){const n=(i.dataset.u?i.dataset.u.split(','):[]).filter(l=>+l>=fit).length;i.textContent=n?'+'+n:''}}
 function title(){const d=D(sel);$('ttl').innerHTML=`<small>${d.getFullYear()}年</small>${d.getMonth()+1}月`}
 function drawGrid(){
- $('dow').innerHTML=[0,1,2,3,4,5,6].map(n=>(n+ws())%7).map(g=>`<span class="${g?g===6?'sat':'':'sun'}">${W[g]}</span>`).join('');
+ $('dow').innerHTML=[0,1,2,3,4,5,6].map(n=>(n+ws())%7).map(g=>`<span class="${g?g===6?'sat':'':'sun'}${wd(g)}">${W[g]}</span>`).join('');
  title();setP(P);if(!org||wk0(org)!==org)place(P?wk0(first(sel)):strip);else if(!P&&goal===null)place(strip);else fill(true)}
 function fill(again){ // draw only the weeks near the screen
  const m=mon(),i=Math.floor(m.scrollTop/rhv),lo=Math.max(0,i-5),hi=Math.min(MW-1,i+11);
@@ -94,7 +95,7 @@ const moveText=(n,e)=>jd(n.d0)+(e.ad?'':' '+hm(n.s));
 function setView(n){tv=n;P=0;$('s-cal').toggleAttribute('data-tv',!!n);$('tg').hidden=!n;$('vb').textContent=n?['','1日','','3日','','','','週'][n]:'表示';$('vb').classList.toggle('on',!!n);if(n){lost=1;tgFresh=1}else strip=wk0(sel);draw(true)}
 function drawTime(){
  const n=tv,a=day0(),z=plus(a,n-1),days=Array.from({length:n},(_,i)=>plus(a,i)),X=i=>`calc(${GW}px + (100% - ${GW}px)*${i/n})`,WD=c=>`calc((100% - ${GW}px)*${c/n} - 2px)`,evl=all().filter(e=>e.d0<=z&&e.d1>=a);hits={};for(const e of evl)hits[e.cal+'|'+e.id]=e;
- $('tgh').innerHTML=days.map(k=>{const g=D(k).getDay(),ho=hol(k);return`<button data-a="tday" data-v="${k}" class="${k===now()?'tdy':''}" aria-label="${jd(k)} ${ho}"><small class="${g===0||ho?'sun':g===6?'sat':''}">${W[g]}</small><b class="${g===0||ho?'sun':g===6?'sat':''}">${D(k).getDate()}</b><i>${(stamps[k]||[]).map(STAMP.svg).join('')}</i></button>`}).join('');
+ $('tgh').innerHTML=days.map(k=>{const g=D(k).getDay(),ho=hol(k);return`<button data-a="tday" data-v="${k}" class="${k===now()?'tdy':''}${wd(g)}" aria-label="${jd(k)} ${ho}"><small class="${g===0||ho?'sun':g===6?'sat':''}">${W[g]}</small><b class="${g===0||ho?'sun':g===6?'sat':''}">${D(k).getDate()}</b><i>${(stamps[k]||[]).map(STAMP.svg).join('')}</i></button>`}).join('');
  // all-day row: all-day and multi-day events, tasks with a due date
  const it=[...evl.filter(longEv).sort((x,y)=>x.s-y.s||y.e-x.e).map(e=>({a:e.d0<a?a:e.d0,b:e.d1>z?z:e.d1,e})),...tasks.filter(t=>t.due>=a&&t.due<=z&&!t.done).map(t=>({a:t.due,b:t.due,t}))],lane=[];
  $('tgai').innerHTML=it.map(x=>{const i=dif(a,x.a),j=dif(a,x.b);let l=0;while(lane[l]?.some((v,k)=>v&&k>=i&&k<=j))l++;lane[l]??=[];for(let k=i;k<=j;k++)lane[l][k]=1;const id=x.e?x.e.cal+'|'+x.e.id:x.t.id;
@@ -104,7 +105,7 @@ function drawTime(){
  let h='';for(let i=1;i<24;i++)h+=`<span class="th1" style="top:${i*HH}px"><small>${i}:00</small></span>`;
  days.forEach((k,i)=>{const s0=mid(k),s1=mid(plus(k,1)),l=evl.filter(e=>!longEv(e)&&e.s<s1&&(e.e>s0||e.s===e.e&&e.s>=s0)).map(e=>{const y=e.s<s0?0:mins(e.s),b=e.e>=s1?1440:mins(e.e);return{e,y,b:Math.max(b,y+24)}}).sort((p,q)=>p.y-q.y||q.b-p.b);
   let grp=[],end=-1;const flush=()=>{const cols=[];for(const x of grp){let c=0;while(cols[c]>x.y)c++;cols[c]=x.b;x.c=c}for(const x of grp){const w=1/cols.length,e=x.e,H=(x.b-x.y)/60*HH-1;h+=`<button class="te ${e.no?'x':''}" data-a="ev" data-v="${esc(e.cal+'|'+e.id)}" data-m="e" data-k="${k}" style="${kst(ecol(e))};left:${X(i+x.c*w)};width:${WD(w)};top:${x.y/60*HH}px;height:${H}px"><b>${esc(e.title)}</b>${H>38?`<small>${hm(e.s)}${n<7?'–'+hm(e.e):''}</small>`:''}${n<7&&H>56&&e.loc?`<small>${esc(e.loc)}</small>`:''}</button>`}grp=[]};
-  for(const x of l){if(x.y>=end&&grp.length)flush();grp.push(x);end=grp.length===1?x.b:Math.max(end,x.b)}flush();if(i)h+=`<span class="tv" style="left:${X(i)}"></span>`});
+  for(const x of l){if(x.y>=end&&grp.length)flush();grp.push(x);end=grp.length===1?x.b:Math.max(end,x.b)}flush();const g=D(k).getDay();if(wd(g))h=`<span class="wb${wd(g)}" style="left:${X(i)};width:calc((100% - ${GW}px)*${1/n})"></span>`+h;if(i)h+=`<span class="tv" style="left:${X(i)}"></span>`});
  $('tgi').innerHTML=h+'<span id="nl" hidden></span>';nowLine();if(dr)dress();
  if(tgFresh&&tab==='cal'){tgFresh=0;$('tgb').scrollTop=(a<=now()&&now()<=z?Math.max(0,mins(Date.now())/60-1.5):8)*HH-6}}
 function nowLine(){const l=$('nl');if(!l||!tv)return;const i=dif(day0(),now());l.hidden=i<0||i>=tv;l.style.cssText=`top:${mins(Date.now())/60*HH}px;left:calc(${GW}px + (100% - ${GW}px)*${i/tv});width:calc((100% - ${GW}px)*${1/tv})`}
@@ -345,7 +346,11 @@ function start(d={}){if(d.sel){sel=d.sel;strip=d.strip;P=d.P>.5?1:0;tl=d.tl;dm=d
 G.save=()=>({tv,tab,sel,strip,P,tl,dm,qa:$('qat').value,sheet:sheet&&{...sheet,v:vals()}});
 G.onTask=e=>{const n=$('tasknote');n.hidden=!e;if(e){n.firstElementChild.textContent=em(e);n.lastElementChild.textContent=G.live()?'再試行':'ログイン'}if(tab==='more')soon()};
 document.addEventListener('change',async e=>{if(e.target.id!=='rf')return;try{toast('読み込んでいます…');const r=await PH.restore(e.target.files[0],G.restore);sessionStorage.setItem('msg',`${r.n}件と写真${r.photos}枚を読み込みました。`);location.reload()}catch{toast('このファイルは読み込めませんでした。')}});
-if(!G.quiet()){if(G.live()||G.used()&&G.cid()&&!G.error()){start(G.resume());navigator.storage?.persist?.();const m=sessionStorage.getItem('msg');if(m){sessionStorage.removeItem('msg');toast(m)}}
- else{go('cal');$('gate').hidden=false;$('gset').hidden=!!G.cid();$('guri').textContent=G.redir;if(G.error()){$('gerr').hidden=false;$('gerr').textContent=G.error()}}}
-if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+const boot=()=>{if(G.live()||G.used()&&G.cid()&&!G.error()){start(G.resume());navigator.storage?.persist?.();const m=sessionStorage.getItem('msg');if(m){sessionStorage.removeItem('msg');toast(m)}}
+ else{go('cal');$('gate').hidden=false;$('gset').hidden=!!G.cid();$('guri').textContent=G.redir;if(G.error()){$('gerr').hidden=false;$('gerr').textContent=G.error()}}};
+// while the login renews, show the empty calendar; if Google does not answer, carry on without it
+if(G.quiet()){theme();go('cal');setTimeout(()=>{window.stop();boot()},8000)}else boot();
+if('serviceWorker'in navigator&&location.protocol==='https:'){const had=navigator.serviceWorker.controller,t0=Date.now();navigator.serviceWorker.register('sw.js').catch(()=>{});
+ // a newer version arrived just after opening: switch to it, unless something is being written
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&Date.now()-t0<15000&&!dlg.open&&!dr&&!$('qat').value)location.reload()})}
 }

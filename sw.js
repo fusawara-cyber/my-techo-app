@@ -1,6 +1,8 @@
 // アプリの画面だけを保存する。Googleのデータは保存しない。
-const V='techo-12',F=['./','app.js','google.js','stamps.js','photos.js','config.js','manifest.webmanifest','icon-192.png'];
-addEventListener('install',e=>{skipWaiting();e.waitUntil(caches.open(V).then(c=>c.addAll(F)))});
+// 保存した画面をすぐ出すので、通信が遅くても開く。中身を変えたら必ず V の番号を上げること（上げないと更新されない）。
+const V='techo-13',F=['./','app.js','google.js','stamps.js','photos.js','config.js','manifest.webmanifest','icon-192.png'];
+addEventListener('install',e=>{skipWaiting();e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))))});
 addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('techo-')&&x!==V).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
- e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{if(r.ok){const c=r.clone();e.waitUntil(caches.open(V).then(x=>x.put(e.request,c)))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})))});
+ const key=u.pathname.endsWith('/index.html')?'./':e.request;
+ e.respondWith(caches.open(V).then(c=>c.match(key,{ignoreSearch:true})).then(r=>r||fetch(e.request)))});
