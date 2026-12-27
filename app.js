@@ -20,8 +20,12 @@ const vis=id=>!prefs.hidden?.[id],canW=id=>/^(owner|writer)$/.test(roles[id]);
 const all=()=>cals.filter(c=>vis(c.id)).flatMap(c=>evs[c.id]||[]);
 const hol=k=>{for(const c of cals)if(c.id.includes('#holiday@'))for(const e of evs[c.id]||[])if(e.d0<=k&&k<=e.d1&&/^祝日/.test(e.desc))return e.title;return''};
 const onDay=k=>all().filter(e=>e.d0<=k&&k<=e.d1).sort((a,b)=>(b.ad-a.ad)||a.s-b.s);
+// ---- computer layout: on a wide window the month and the day list sit side by side (CSS: :root[data-desk]).
+// There P is always 1. The phone layout must stay as it is.
+const mq=matchMedia('(min-width:900px) and (min-height:500px)');let desk=mq.matches;const setDesk=()=>{desk=mq.matches;document.documentElement.toggleAttribute('data-desk',desk)};setDesk();
+const LN=()=>desk?21:17,LT=()=>desk?30:24,evOf=v=>hits[v]||all().find(e=>e.cal+'|'+e.id===v);
 // ---- calendar grid
-const avail=()=>$('s-cal').clientHeight-52-24-26-($('calnote').hidden?0:$('calnote').offsetHeight);
+const avail=()=>$('s-cal').clientHeight-(desk?60+28:52+24+26)-($('calnote').hidden?0:$('calnote').offsetHeight);
 function bars(w){
  const end=plus(w,6),it=[];
  for(const e of all())if(e.d0<=end&&e.d1>=w)it.push({a:e.d0<w?w:e.d0,b:e.d1>end?end:e.d1,m:e.d0<e.d1,ad:e.ad,s:e.s,e});
@@ -31,7 +35,7 @@ function bars(w){
  for(let n=0;n<7;n++){const k=plus(w,n),s=stamps[k];if(!s)continue;(lane[0]??=[])[n]=1;(lane[1]??=[])[n]=1;h+=`<span class="st" style="left:calc(${n/7*100}% + 1px);width:calc(${100/7}% - 3px)">${s.map(STAMP.svg).join('')}</span>`}
  for(const x of it){const i=dif(w,x.a),j=dif(w,x.b);let l=0;while(lane[l]&&lane[l].some((v,n)=>v&&n>=i&&n<=j))l++;
   lane[l]??=[];for(let n=i;n<=j;n++){lane[l][n]=1;use[n].push(l)}
-  h+=`<span class="c ${x.t?'t':x.ad||x.m?'f':''} ${x.e?.no?'x':''}" data-l="${l}" style="${x.e?kst(ecol(x.e)):''};left:calc(${i/7*100}% + 1px);width:calc(${(j-i+1)/7*100}% - 3px);top:${24+l*17}px">${esc(x.e?x.e.title:x.t.title)}</span>`}
+  h+=`<span class="c ${x.t?'t':x.ad||x.m?'f':''} ${x.e?.no?'x':''}" data-l="${l}" ${desk?`data-a="${x.e?'ev':'task'}" data-m="${x.e?'e':'t'}" data-v="${esc(x.e?x.e.cal+'|'+x.e.id:x.t.id)}" title="${esc(x.e?x.e.title:x.t.title)}"`:''} style="${x.e?kst(ecol(x.e)):''};left:calc(${i/7*100}% + 1px);width:calc(${(j-i+1)/7*100}% - 3px);top:${LT()+l*LN()}px">${desk&&x.e&&!x.ad&&!x.m?`<em>${hm(x.s)}</em> `:''}${esc(x.e?x.e.title:x.t.title)}</span>`}
  return{h,use}}
 // One long native scroller of weeks (#mon) serves both views: #grid shows its first 2 rows, or all of it.
 // Touching it therefore scrolls at once, and the first scroll makes #grid grow while the finger keeps moving it.
@@ -39,7 +43,7 @@ const MW=521;let org='',filled=new Map(),pos=0,ex=0,goal=null,gt=0,rhv=0,lost=0,
 const RH=()=>Math.max(60,avail()/6),mon=()=>$('mon');
 const wd=g=>g===6?' d6':g?'':' d0'; // very light Saturday and Sunday background
 const wkHtml=w=>{const b=bars(w),t=now();return`<div class="days">${[0,1,2,3,4,5,6].map(n=>{const k=plus(w,n),g=D(k).getDay(),ho=hol(k),d=D(k).getDate();return`<button class="d${k.slice(0,7)!==sel.slice(0,7)?' out':''}${k===sel?' sel':''}${k===t?' tdy':''}${wd(g)}" data-a="pick" data-v="${k}" aria-label="${jd(k)} ${ho} ${b.use[n].length}件 ${(stamps[k]||[]).map(STAMP.name).join(' ')}"><b class="${g===0||ho?'sun':g===6?'sat':''}">${d===1?D(k).getMonth()+1+'/1':d}</b><i class="${diary[k]?'dy':''}" data-u="${b.use[n]}"></i></button>`}).join('')}</div>${b.h}`};
-function fitIn(el,rh){const fit=Math.max(1,Math.floor((rh-24)/17));for(const c of el.querySelectorAll('.c'))c.classList.toggle('hid',+c.dataset.l>=fit);
+function fitIn(el,rh){const fit=Math.max(1,Math.floor((rh-LT())/LN()));for(const c of el.querySelectorAll('.c'))c.classList.toggle('hid',+c.dataset.l>=fit);
  for(const i of el.querySelectorAll('.d i')){const n=(i.dataset.u?i.dataset.u.split(','):[]).filter(l=>+l>=fit).length;i.textContent=n?'+'+n:''}}
 function title(){const d=D(sel);$('ttl').innerHTML=`<small>${d.getFullYear()}年</small>${d.getMonth()+1}月`}
 function drawGrid(){
@@ -65,11 +69,11 @@ function onMon(){if(tab!=='cal'||lost)return;const y=mon().scrollTop;pos=y/rhv;s
  cancelAnimationFrame(mf);mf=requestAnimationFrame(()=>{fill();if(P<1||goal!==null||Math.abs(mon().scrollTop-ex)<=2)return;ex=-99;
  const k=plus(org,Math.floor(pos+2)*7+3);if(k.slice(0,7)!==sel.slice(0,7)){sel=k.slice(0,7)===now().slice(0,7)?now():first(k);strip=wk0(sel);title();
   for(const el of filled.values())for(const d of el.querySelectorAll('.d')){d.classList.toggle('out',d.dataset.v.slice(0,7)!==sel.slice(0,7));d.classList.toggle('sel',d.dataset.v===sel)}}
- clearTimeout(nt);nt=setTimeout(need,200)})}
+ clearTimeout(nt);nt=setTimeout(()=>{need();if(desk&&!dr)drawAgenda(true)},200)})}
 function setP(p,anim){ // 0: two weeks and the list, 1: whole month
- const m=mon(),rh=RH(),was=P;P=p;if(tv)return;$('s-cal').classList.toggle('an',!!anim);$('grid').style.height=2*rh+(Math.max(avail(),2*rh)-2*rh)*p+'px';m.style.height=Math.max(avail(),2*rh)+'px';
+ const m=mon(),rh=RH(),was=P;if(desk)p=1;P=p;if(tv)return;$('s-cal').classList.toggle('an',!!anim);$('grid').style.height=2*rh+(Math.max(avail(),2*rh)-2*rh)*p+'px';m.style.height=Math.max(avail(),2*rh)+'px';
  if(rh!==rhv||lost){const f=rh!==rhv&&rhv;rhv=rh;$('grid').style.setProperty('--rh',rh+'px');m.firstElementChild.style.height=MW*rh+'px';if(org){goal=null;m.scrollTo({top:ex=pos*rh,behavior:'instant'});if(f)fill(true)}if(tab==='cal')lost=0}
- $('agenda').inert=p===1;if(was===1&&p<1)drawAgenda(true)}
+ $('agenda').inert=p===1&&!desk;if(was===1&&p<1)drawAgenda(true)}
 const tkRow=(t,d)=>`<div class="tk${t.done?' dn':''}"><button class="ck" role="checkbox" aria-checked="${!!t.done}" data-a="done" data-v="${esc(t.id)}" aria-label="${esc(t.title)}を完了"></button><button class="b" data-a="task" data-v="${esc(t.id)}">${esc(t.title)}${has1('task',t)}${d&&t.due||t.notes?`<small class="${t.due&&t.due<now()&&!t.done?'late':''}">${d&&t.due?jd(t.due)+' ':''}${esc((t.notes||'').slice(0,60))}</small>`:''}</button></div>`;
 let hits={};
 function drawAgenda(top){
@@ -80,10 +84,11 @@ function drawAgenda(top){
   ts.map(t=>tkRow(t)).join('')+(es.length||ts.length?'':`<div class="none">予定はありません</div>`)+
   (diary[k]?`<button class="ev" style="--k:var(--act)" data-a="diary" data-v="${k}"><time>日記</time><u></u><span class="dl">${(diary[k].ph||[]).slice(0,3).map(i=>`<img data-p="${esc(i)}" alt="">`).join('')}<span>${esc(diary[k].title||(diary[k].text||'').slice(0,60)||MO[diary[k].mood]?.[0]||'')}</span></span></button>`:'')+'</div>'}
  box.innerHTML=h;PH.show(box);box.scrollTop=top?0:y}
-const draw=top=>{if(tv){title();drawTime()}else{drawGrid();drawAgenda(top)}need()};
+const draw=top=>{if(tv){title();drawTime()}else{drawGrid();drawAgenda(top)}need();drawSide()};
+function drawSide(){if(!desk)return;$('side').innerHTML=cals.length?'<h2>カレンダー</h2>'+cals.map(c=>`<label style="--k:${colr(c.id)}"><input type="checkbox" data-h="${esc(c.id)}" ${vis(c.id)?'checked':''}><span>${esc(c.name)}</span></label>`).join(''):'';for(const b of $('dv').children)b.setAttribute('aria-pressed',+b.dataset.v===tv)}
 function snap(p){setP(p,true);place(p?wk0(first(sel)):strip,true)}
-function pick(k){sel=k;const was=P;if(P>0||dif(strip,k)<0||dif(strip,k)>13)strip=wk0(k);draw(true);if(was>0)snap(0)}
-const toMonth=k=>{sel=k;strip=wk0(k);title();place(wk0(first(k)),true);need()};
+function pick(k){sel=k;const was=P;if(P>0||dif(strip,k)<0||dif(strip,k)>13)strip=wk0(k);draw(true);if(was>0&&!desk)snap(0)}
+const toMonth=k=>{sel=k;strip=wk0(k);title();place(wk0(first(k)),true);need();if(desk)drawAgenda(true)};
 function step(n){if(tv){sel=plus(sel,tv*n);draw();slideIn($('tg'),n);return}
  if(P>.5){const m=first(sel,n);toMonth(m.slice(0,7)===now().slice(0,7)?now():m);return}else{sel=plus(sel,14*n);strip=plus(strip,14*n)}
  draw(true);slideIn($('grid'),n)}
@@ -92,7 +97,7 @@ function slideIn(el,n){el.style.setProperty('--fx',n*60+'px');el.classList.remov
 let tv=0,dr=null,tgFresh=0;const HH=52,GW=38,TV=[[0,'いつもの画面','2週間とリスト、月'],[1,'1日','時間の目盛りつき'],[3,'3日','時間の目盛りつき'],[7,'1週間','時間の目盛りつき']];
 const day0=()=>tv===7?wk0(sel):sel,mid=k=>+new Date(k+'T00:00:00'),longEv=e=>e.ad||e.e-e.s>=864e5,mins=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()},at=(k,m)=>{const d=new Date(k+'T00:00:00');d.setMinutes(m);return+d};
 const moveText=(n,e)=>jd(n.d0)+(e.ad?'':' '+hm(n.s));
-function setView(n){tv=n;P=0;$('s-cal').toggleAttribute('data-tv',!!n);$('tg').hidden=!n;$('vb').textContent=n?['','1日','','3日','','','','週'][n]:'表示';$('vb').classList.toggle('on',!!n);if(n){lost=1;tgFresh=1}else strip=wk0(sel);draw(true)}
+function setView(n){tv=n;P=desk?1:0;$('s-cal').toggleAttribute('data-tv',!!n);$('tg').hidden=!n;$('vb').textContent=n?['','1日','','3日','','','','週'][n]:'表示';$('vb').classList.toggle('on',!!n);if(n){lost=1;tgFresh=1}else strip=wk0(sel);draw(true);if(desk&&!n)place(wk0(first(sel)))}
 function drawTime(){
  const n=tv,a=day0(),z=plus(a,n-1),days=Array.from({length:n},(_,i)=>plus(a,i)),X=i=>`calc(${GW}px + (100% - ${GW}px)*${i/n})`,WD=c=>`calc((100% - ${GW}px)*${c/n} - 2px)`,evl=all().filter(e=>e.d0<=z&&e.d1>=a);hits={};for(const e of evl)hits[e.cal+'|'+e.id]=e;
  $('tgh').innerHTML=days.map(k=>{const g=D(k).getDay(),ho=hol(k);return`<button data-a="tday" data-v="${k}" class="${k===now()?'tdy':''}${wd(g)}" aria-label="${jd(k)} ${ho}"><small class="${g===0||ho?'sun':g===6?'sat':''}">${W[g]}</small><b class="${g===0||ho?'sun':g===6?'sat':''}">${D(k).getDate()}</b><i>${(stamps[k]||[]).map(STAMP.svg).join('')}</i></button>`}).join('');
@@ -111,14 +116,15 @@ function drawTime(){
 function nowLine(){const l=$('nl');if(!l||!tv)return;const i=dif(day0(),now());l.hidden=i<0||i>=tv;l.style.cssText=`top:${mins(Date.now())/60*HH}px;left:calc(${GW}px + (100% - ${GW}px)*${i/tv});width:calc((100% - ${GW}px)*${1/tv})`}
 // ---- moving events: hold and drag (touch) or drag (mouse)
 function spot(x,y){const b=$('tgi').getBoundingClientRect(),c=Math.floor((x-b.left-GW)/((b.width-GW)/tv));return{k:plus(day0(),Math.min(tv-1,Math.max(0,c))),m:(y-b.top)/HH*60}}
-function lift(el,x,y){const ev=el.dataset.m==='e',o=ev?hits[el.dataset.v]:tasks.find(t=>t.id===el.dataset.v);if(!o)return;if(ev&&!canW(o.cal)){toast('このカレンダーは閲覧専用なので、動かせません。');return}
+function lift(el,x,y){const ev=el.dataset.m==='e',o=ev?evOf(el.dataset.v):tasks.find(t=>t.id===el.dataset.v);if(!o)return;if(ev&&!canW(o.cal)){toast('このカレンダーは閲覧専用なので、動かせません。');return}
  const p=spot(x,y),row=!ev||longEv(o);dr={o,ev,row,key:el.dataset.v,k0:p.k,off:row?0:dif(o.d0,p.k)*1440+p.m-mins(o.s),x,y,x0:x,y0:y,gh:el.cloneNode(true),fl:Date.now()};
  dr.gh.removeAttribute('data-a');dr.gh.removeAttribute('data-v');dr.gh.classList.add('gh1');navigator.vibrate?.(15);dress();drag(x,y);tick()}
 function dress(){for(const b of $('tg').querySelectorAll('[data-m]:not(.gh1)'))b.classList.toggle('lf',b.dataset.v===dr.key);$(dr.row?'tgai':'tgi').append(dr.gh)}
 function drag(x,y){const d=dr;d.x=x;d.y=y;if(Math.hypot(x-d.x0,y-d.y0)>6)d.mv=1;const p=spot(x,y),o=d.o,a=day0(),L=i=>`calc(${GW}px + (100% - ${GW}px)*${i/tv})`,G=d.gh.style;
- if(d.row){const t=dif(d.k0,p.k),d0=plus(d.ev?o.d0:o.due,t),d1=plus(d.ev?o.d1:o.due,t),i=Math.max(0,dif(a,d0)),j=Math.min(tv-1,dif(a,d1));d.n=d.ev?{d0,d1,s:o.ad?+D(d0):at(d0,mins(o.s)),e:o.ad?+D(plus(d1,1)):at(plus(d0,dif(o.d0,key(o.e))),mins(o.e))}:{d0};G.left=L(i);G.width=`calc((100% - ${GW}px)*${(j-i+1)/tv} - 2px)`}
+ if(d.row){const t=dif(d.k0,p.k),d0=plus(d.ev?o.d0:o.due,t),d1=plus(d.ev?o.d1:o.due,t),i=Math.max(0,dif(a,d0)),j=Math.min(tv-1,dif(a,d1));d.n=shift(o,d.ev,t);G.left=L(i);G.width=`calc((100% - ${GW}px)*${(j-i+1)/tv} - 2px)`}
  else{const m=Math.min(1425,Math.max(d.off>=1440?-1425:0,Math.round((p.m-d.off)/15)*15)),s=at(p.k,m),e=s+(o.e-o.s),i=dif(a,p.k);d.n={s,e,d0:key(s),d1:key(Math.max(s,e-1))};const t=Math.max(0,m),b=Math.min(1440,m+(o.e-o.s)/6e4);
   G.left=L(i);G.width=`calc((100% - ${GW}px)*${1/tv} - 2px)`;G.top=t/60*HH+'px';G.height=Math.max(24,b-t)/60*HH-1+'px';d.gh.innerHTML=`<b>${hm(s)}–${hm(e)}</b><small>${esc(o.title)}</small>`}}
+const shift=(o,ev,t)=>{if(!ev)return{d0:plus(o.due,t)};const d0=plus(o.d0,t),d1=plus(o.d1,t);return{d0,d1,s:o.ad?+D(d0):at(d0,mins(o.s)),e:o.ad?+D(plus(d1,1)):at(plus(d0,dif(o.d0,key(o.e))),mins(o.e))}};
 function tick(){if(!dr)return;const b=$('tgb'),r=b.getBoundingClientRect(),d=dr,t=Date.now();
  if(!d.row&&d.mv){const v=d.y<r.top+44?-(r.top+44-d.y)/5:d.y>r.bottom-44?(d.y-r.bottom+44)/5:0;if(v){b.scrollTop+=Math.max(-12,Math.min(12,v));drag(d.x,d.y)}}
  // resting at the left or right edge turns the page
@@ -137,6 +143,19 @@ async function moveTask(t,due){try{await put('tasks',t.id,{...bare(t),due});toas
   q.addEventListener('touchmove',mvt,{passive:false});q.addEventListener('touchend',end,{passive:false});q.addEventListener('touchcancel',can)},{passive:true});
  T.addEventListener('mousedown',e=>{const el=e.target.closest('[data-m]');if(!el||e.button||dr)return;const x=e.clientX,y=e.clientY;e.preventDefault();const m=e=>{if(!dr&&Math.hypot(e.clientX-x,e.clientY-y)>5)lift(el,x,y);if(dr)drag(e.clientX,e.clientY)},u=()=>{removeEventListener('mousemove',m);removeEventListener('mouseup',u);if(dr)drop(true)};addEventListener('mousemove',m);addEventListener('mouseup',u)});
  addEventListener('keydown',e=>{if(e.key==='Escape'&&dr)drop(false)})}
+// ---- computer only: drag in the month, double-click a day, click an empty hour, keys
+const dayAt=(x,y)=>document.elementsFromPoint(x,y).find(e=>e.classList?.contains('d')&&e.dataset.v);
+$('mon').addEventListener('mousedown',e=>{const el=e.target.closest('[data-m]');if(!desk||!el||e.button||dr)return;const x=e.clientX,y=e.clientY,ev=el.dataset.m==='e',o=ev?evOf(el.dataset.v):tasks.find(t=>t.id===el.dataset.v),k0=dayAt(x,y)?.dataset.v;if(!o||!k0)return;e.preventDefault();
+ const m=e=>{if(!dr){if(Math.hypot(e.clientX-x,e.clientY-y)<6)return;if(ev&&!canW(o.cal)){off();toast('このカレンダーは閲覧専用なので、動かせません。');return}
+   const gh=el.cloneNode(true);gh.className+=' gh2';gh.style.width=Math.min(220,el.offsetWidth)+'px';document.body.append(gh);dr={o,ev,gh,mv:1,key:el.dataset.v,n:shift(o,ev,0)}}
+   dr.gh.style.left=e.clientX+8+'px';dr.gh.style.top=e.clientY+6+'px';const c=dayAt(e.clientX,e.clientY);for(const b of $('mon').querySelectorAll('.dp'))if(b!==c)b.classList.remove('dp');if(c){c.classList.add('dp');dr.n=shift(o,ev,dif(k0,c.dataset.v))}dr.out=!c},
+  u=()=>{off();if(dr)drop(!dr.out)},off=()=>{removeEventListener('mousemove',m);removeEventListener('mouseup',u)};addEventListener('mousemove',m);addEventListener('mouseup',u)});
+// (not 'dblclick': the first click redraws the day, so browsers would not fire it)
+$('mon').addEventListener('click',e=>{if(!desk||e.detail!==2||e.target.closest('[data-m]'))return;const c=dayAt(e.clientX,e.clientY);if(c&&!dlg.open)open('event',evDef(c.dataset.v))});
+$('tgi').addEventListener('click',e=>{if(!desk||e.target.closest('button')||Date.now()-mute<250)return;const p=spot(e.clientX,e.clientY),s=at(p.k,Math.min(1410,Math.max(0,Math.floor(p.m/30)*30)));open('event',{...evDef(p.k),s,e:s+36e5})});
+addEventListener('keydown',e=>{if(!desk||dlg.open||pv.open||dr||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||!$('gate').hidden||e.target.matches?.('input,select,textarea'))return;const k=e.key.toLowerCase(),cal=tab==='cal';
+ if(k==='n')A.add();else if(k==='/')A.search();else if(cal&&k==='arrowleft')step(-1);else if(cal&&k==='arrowright')step(1);else if(cal&&k==='t')A.today();else if(cal&&k in{m:0,w:0,d:0})setView({m:0,w:7,d:1}[k]);else return;e.preventDefault()});
+mq.addEventListener('change',()=>{const on=tab;setDesk();P=desk?1:0;lost=1;filled.forEach(e=>e.remove());filled.clear();org='';if(on==='cal'&&!g&&!dr)draw(true);else if(on!=='cal')redraw()});
 // ---- gestures
 let g=null,mute=0;const span=()=>avail()-2*rhv;
 function mv(x,y){const dx=x-g.x,dy=y-g.y;if(!g.ax&&Math.hypot(dx,dy)>8)g.ax=Math.abs(dx)>Math.abs(dy)?'x':'y';
@@ -147,12 +166,12 @@ function fin(){if(!g)return;const q=g;g=null;if(!q.ax)return;mute=Date.now();if(
  if(q.ax==='x'){if(Math.abs(q.dx)>45)step(q.dx<0?1:-1);return}
  snap(q.v>1?1:q.v<-1?0:P>.35?1:0)}
 for(const id of['grid','dow','hdl']){const el=$(id);
- el.addEventListener('pointerdown',e=>{if(e.button)return;g={x:e.clientX,y:e.clientY,ly:e.clientY,p:P,v:0,dx:0,mon:id==='grid',dow:id==='dow',p1:id==='hdl',st:mon().scrollTop};if(id!=='hdl'){goal=null;mon().style.overflowY=''}held=1});
+ el.addEventListener('pointerdown',e=>{if(e.button||desk&&e.pointerType==='mouse')return;g={x:e.clientX,y:e.clientY,ly:e.clientY,p:P,v:0,dx:0,mon:id==='grid',dow:id==='dow',p1:id==='hdl',st:mon().scrollTop};if(id!=='hdl'){goal=null;mon().style.overflowY=''}held=1});
  el.addEventListener('pointermove',e=>{if(g&&mv(e.clientX,e.clientY)&&!el.hasPointerCapture(e.pointerId))el.setPointerCapture(e.pointerId)});
  for(const t of['pointerup','pointercancel'])el.addEventListener(t,()=>{held=0;fin()})}
 mon().addEventListener('scroll',onMon,{passive:true});mon().addEventListener('wheel',()=>{goal=null},{passive:true});
 const ag=$('agenda');
-ag.addEventListener('touchstart',e=>{if(e.touches.length===1&&ag.scrollTop<=0){const t=e.touches[0];g={x:t.clientX,y:t.clientY,ly:t.clientY,p:P,v:0,dx:0,ag:1,p1:1}}},{passive:true});
+ag.addEventListener('touchstart',e=>{if(!desk&&e.touches.length===1&&ag.scrollTop<=0){const t=e.touches[0];g={x:t.clientX,y:t.clientY,ly:t.clientY,p:P,v:0,dx:0,ag:1,p1:1}}},{passive:true});
 ag.addEventListener('touchmove',e=>{if(!g?.ag)return;const t=e.touches[0],dx=t.clientX-g.x,dy=t.clientY-g.y;if(!g.ax&&dy<=0&&Math.abs(dy)>=Math.abs(dx)){g=null;return}if(e.cancelable)e.preventDefault();mv(t.clientX,t.clientY)},{passive:false});
 ag.addEventListener('touchend',fin);ag.addEventListener('touchcancel',fin);
 // ---- Google Calendar
@@ -214,7 +233,7 @@ function drawTasks(){const L=tlists();if(!L.includes(tl))tl='';
  (dn.length?`<button class="gh" data-a="showdone" aria-expanded="${showDone}" style="min-height:52px">完了済み ${dn.length}件 ${showDone?'を隠す':'を表示'}</button>`+(showDone?dn.slice(0,200).map(x=>tkRow(x,1)).join(''):''):'')}
 const MO={5:['最高','M10 19q7 9 14 0z'],4:['いい','M11 20q6 6 12 0'],3:['ふつう','M11 22h12'],2:['いまいち','M11 24q6-5 12 0'],1:['つらい','M10 26q7-9 14 0']};
 const face=m=>MO[m]?`<svg class="fc" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="17" r="14"/><path d="${MO[m][1]}M12 12v2M22 12v2"/></svg>`:'<span></span>';
-function drawDiary(){for(const b of $('dseg').children)b.classList.toggle('on',b.dataset.v===dm);
+function drawDiary(){$('dbody').dataset.m=dm;for(const b of $('dseg').children)b.classList.toggle('on',b.dataset.v===dm);
  if(dm==='note'){$('dbody').innerHTML=`<div style="padding:0 16px 10px"><button class="btn" style="width:100%" data-a="note" data-v="">新しいノートを書く</button></div>`+(notes.map(n=>`<button class="nt" data-a="note" data-v="${esc(n.id)}"><b>${n.pin?'<span style="color:var(--act)">固定 </span>':''}${esc(n.title||'無題')}</b><p>${esc((n.text||'').slice(0,90))}</p>${(n.ph||[]).length?`<span class="dl">${n.ph.slice(0,5).map(i=>`<img data-p="${esc(i)}" alt="">`).join('')}</span>`:''}${(n.ln||[]).map(l=>{const[t,d]=lkText(l);return`<small class="lt">${esc(d)}: ${esc(t)}</small>`}).join('')}</button>`).join('')||`<div class="emp">${wait()||'ノートはまだありません。\n予定やタスクとリンクして、くわしく書けます。'}</div>`);PH.show($('dbody'));return}
  const t=now(),ks=Object.keys(diary).sort().reverse();let h=diary[t]?'':`<button class="dr new" data-a="diary" data-v="${t}"><b>${D(t).getDate()}<small>${W[D(t).getDay()]}</small></b><p>今日の日記を書く<small>${hint(t)}</small></p></button>`,m='';
  for(const k of ks.slice(0,more)){const e=diary[k],P=e.ph||[];if(k.slice(0,7)!==m){m=k.slice(0,7);h+=`<h2 class="jm">${+m.slice(0,4)}年${+m.slice(5)}月</h2>`}
@@ -321,7 +340,7 @@ const A={tab:v=>v==='cal'&&tab==='cal'&&tv?setView(0):go(v),views(){open('views'
  unph(v){sheet.ph.splice(+v,1);drawPh()},pickl(_,b){b.getAttribute('aria-expanded')==='true'?drawLk():drawLk('')},addl(v){const l=cand[+v];if(l)sheet.ln.push(l);drawLk()},unlink(v){sheet.ln.splice(+v,1);drawLk()},
  newnote(){const{kind,o}=sheet;leave();open('note',{title:o.title,text:'',ln:[linkOf(kind==='event'?'ev':kind,o)]})},lnote(v){const n=notes.find(x=>x.id===v);if(n){leave();open('note',n)}},
  async golink(v,b){const l=sheet.ln[+v],S=sheet;let x=live1(l);if(!x&&l.t==='ev'){b.disabled=true;try{const e=(await mcp.callTool(GC,'get_event',{calendarId:l.cal,eventId:l.id,timeZone:TZ})).payload;if(e.status!=='cancelled')x=norm(e,l.cal)}catch(e){b.disabled=false;if(sheet===S&&e?.status!==404&&e?.status!==410)return fail(em(e))}if(sheet!==S)return;b.disabled=false}
-  if(!x)return fail('リンク先が見つかりません。削除された可能性があります。');leave();open(l.t==='task'?'task':'event',x)},ev(v){const e=hits[v];if(e)open('event',e)},jump(v){dlg.close();sel=v;if(P>.5)setP(0);strip=wk0(v);go('cal');ag.scrollTop=0},
+  if(!x)return fail('リンク先が見つかりません。削除された可能性があります。');leave();open(l.t==='task'?'task':'event',x)},ev(v){const e=evOf(v);if(e)open('event',e)},jump(v){dlg.close();sel=v;if(desk){strip=wk0(v);go('cal');if(!tv)toMonth(v);return}if(P>.5)setP(0);strip=wk0(v);go('cal');ag.scrollTop=0},
  task(v){const t=tasks.find(x=>x.id===v);if(t)open('task',t)},diary(v){open('diary',{k:v,text:'',mood:0,...diary[v]})},note(v){open('note',notes.find(n=>n.id===v)||{title:'',text:''})},
  calcol(v){open('calcol',{id:v})},ccol(v){const id=sheet.o.id;patch({colors:{[id]:v||null}});redraw();open('calcol',{id})},
  stamp(v){open('stamp',{k:v})},async paste(v,b){const k=sheet.o.k,l=[...(stamps[k]||[])],i=l.indexOf(v);$('er').hidden=true;if(i<0&&l.length>2)return fail('1日に貼れるのは3つまでです。はがしてから貼ってください。');i<0?l.push(v):l.splice(i,1);
@@ -333,11 +352,11 @@ const A={tab:v=>v==='cal'&&tab==='cal'&&tv?setView(0):go(v),views(){open('views'
  async del(_,b){const{kind,o}=sheet;if(kind==='task'&&!b.dataset.y&&(o.shared||G.kids(o.id))){b.dataset.y=1;b.textContent=o.shared?'もう一度押すと、割り当て元のタスクも削除します':'サブタスクがあります。もう一度押すと削除します';return}if(kind==='event'){if(!b.dataset.y){b.dataset.y=1;b.textContent='もう一度押すとGoogleカレンダーから削除します';return}if(b.disabled)return;b.disabled=true;try{await mcp.callTool(GC,'delete_event',{calendarId:o.cal,eventId:o.id});evs[o.cal]=(evs[o.cal]||[]).filter(e=>e.id!==o.id);dlg.close();redraw();toast('予定を削除しました。');reload(o.cal).catch(()=>{})}catch(e){b.disabled=false;fail(em(e))}return}
   try{if(kind==='task')await del('tasks',o.id,bare(o),'タスクを削除しました。');if(kind==='note')await del('notes',o.id,bare(o),'ノートを削除しました。');if(kind==='diary')await del('diary',o.k,diary[o.k],'日記を削除しました。');dlg.close()}catch(e){fail(e?.code?em(e):'削除できませんでした。')}}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||Date.now()-mute<250&&$('s-cal').contains(b))return;A[b.dataset.a](b.dataset.v,b)});
-dlg.addEventListener('close',()=>{sheet=null;dlg.innerHTML='';const b=stack.pop();if(b)open(b.kind,b.o,b.v,b)});dlg.addEventListener('click',e=>{if(e.target===dlg&&sheet&&(sheet.kind==='search'||e.offsetY<0)){const r=dlg.getBoundingClientRect();if(e.clientY<r.top)dirty()?warn():dlg.close()}});
+dlg.addEventListener('close',()=>{sheet=null;dlg.innerHTML='';const b=stack.pop();if(b)open(b.kind,b.o,b.v,b)});let dn;dlg.addEventListener('pointerdown',e=>dn=e.target);dlg.addEventListener('click',e=>{if(e.target===dlg&&sheet&&dn===dlg&&(desk||sheet.kind==='search'||e.offsetY<0)){const r=dlg.getBoundingClientRect();if(e.clientY<r.top||desk&&(e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right))dirty()?warn():dlg.close()}});
 $('qa').addEventListener('submit',async e=>{e.preventDefault();const i=$('qat'),t=i.value.trim();if(!t)return;i.value='';try{await put('tasks','',{title:t,due:'',notes:'',list:tl||tlists()[0],done:0,at:Date.now()})}catch{i.value=t;toast('追加できませんでした。')}});
-$('mbody').addEventListener('change',e=>{const t=e.target;let o;if(t.dataset.h)o={hidden:{[t.dataset.h]:!t.checked}};else if(t.id==='dc')o={defCal:t.value};else if(t.id==='bar')o={bar:t.checked};else if(t.id==='wst')o={weekStart:+t.value};if(!o)return;
+for(const id of['mbody','side'])$(id).addEventListener('change',e=>{const t=e.target;let o;if(t.dataset.h)o={hidden:{[t.dataset.h]:!t.checked}};else if(t.id==='dc')o={defCal:t.value};else if(t.id==='bar')o={bar:t.checked};else if(t.id==='wst')o={weekStart:+t.value};if(!o)return;
  patch(o)});
-function patch(o){if(prefsOk){for(const k in o)prefs={...prefs,[k]:typeof o[k]==='object'?{...prefs[k],...o[k]}:o[k]};strip=wk0(sel);theme()}setPref(o)}
+function patch(o){if(prefsOk){for(const k in o)prefs={...prefs,[k]:typeof o[k]==='object'?{...prefs[k],...o[k]}:o[k]};strip=wk0(sel);theme()}setPref(o);if(desk)redraw()}
 let rz;const ro=new ResizeObserver(()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(()=>{if(tab==='cal'&&!g)setP(P)})});ro.observe($('app'));
 let td=now();setInterval(()=>{nowLine();if(td!==now()){td=now();redraw()}},60000);
 // ---- start
