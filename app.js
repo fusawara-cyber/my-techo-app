@@ -21,8 +21,7 @@ const all=()=>cals.filter(c=>vis(c.id)).flatMap(c=>evs[c.id]||[]);
 const hol=k=>{for(const c of cals)if(c.id.includes('#holiday@'))for(const e of evs[c.id]||[])if(e.d0<=k&&k<=e.d1&&/^祝日/.test(e.desc))return e.title;return''};
 const onDay=k=>all().filter(e=>e.d0<=k&&k<=e.d1).sort((a,b)=>(b.ad-a.ad)||a.s-b.s);
 // ---- calendar grid
-let weeks=[],base=0,off=0;
-const avail=()=>$('s-cal').clientHeight-52-24-26-($('calnote').hidden?0:$('calnote').offsetHeight),SH=()=>Math.min(100,Math.max(75,Math.floor(avail()*.19)));
+const avail=()=>$('s-cal').clientHeight-52-24-26-($('calnote').hidden?0:$('calnote').offsetHeight);
 function bars(w){
  const end=plus(w,6),it=[];
  for(const e of all())if(e.d0<=end&&e.d1>=w)it.push({a:e.d0<w?w:e.d0,b:e.d1>end?end:e.d1,m:e.d0<e.d1,ad:e.ad,s:e.s,e});
@@ -34,43 +33,42 @@ function bars(w){
   lane[l]??=[];for(let n=i;n<=j;n++){lane[l][n]=1;use[n].push(l)}
   h+=`<span class="c ${x.t?'t':x.ad||x.m?'f':''} ${x.e?.no?'x':''}" data-l="${l}" style="${x.e?kst(ecol(x.e)):''};left:calc(${i/7*100}% + 1px);width:calc(${(j-i+1)/7*100}% - 3px);top:${24+l*17}px">${esc(x.e?x.e.title:x.t.title)}</span>`}
  return{h,use}}
-// Month view: one long scroller of weeks (#mon). #wks is only for the 2-week view and the animation between the two.
-const MW=521;let org='',on=0,mtop=null,filled=new Map(),mt=0;
-const RH=()=>avail()/6,mon=()=>$('mon');
+// One long native scroller of weeks (#mon) serves both views: #grid shows its first 2 rows, or all of it.
+// Touching it therefore scrolls at once, and the first scroll makes #grid grow while the finger keeps moving it.
+const MW=521;let org='',filled=new Map(),pos=0,ex=0,goal=null,gt=0,rhv=0,lost=0,held=0,sc=0,land; // pos: rows scrolled; ex: where we last put it; goal: end of our own smooth scroll
+const RH=()=>Math.max(60,avail()/6),mon=()=>$('mon');
 const wkHtml=w=>{const b=bars(w),t=now();return`<div class="days">${[0,1,2,3,4,5,6].map(n=>{const k=plus(w,n),g=D(k).getDay(),ho=hol(k),d=D(k).getDate();return`<button class="d${k.slice(0,7)!==sel.slice(0,7)?' out':''}${k===sel?' sel':''}${k===t?' tdy':''}" data-a="pick" data-v="${k}" aria-label="${jd(k)} ${ho} ${b.use[n].length}件 ${(stamps[k]||[]).map(STAMP.name).join(' ')}"><b class="${g===0||ho?'sun':g===6?'sat':''}">${d===1?D(k).getMonth()+1+'/1':d}</b><i class="${diary[k]?'dy':''}" data-u="${b.use[n]}"></i></button>`}).join('')}</div>${b.h}`};
 function fitIn(el,rh){const fit=Math.max(1,Math.floor((rh-24)/17));for(const c of el.querySelectorAll('.c'))c.classList.toggle('hid',+c.dataset.l>=fit);
  for(const i of el.querySelectorAll('.d i')){const n=(i.dataset.u?i.dataset.u.split(','):[]).filter(l=>+l>=fit).length;i.textContent=n?'+'+n:''}}
 function title(){const d=D(sel);$('ttl').innerHTML=`<small>${d.getFullYear()}年</small>${d.getMonth()+1}月`}
-function build(){
- const a=mtop?mtop.w:wk0(first(sel)),z=plus(a,42),e0=plus(strip,7);let s=strip<a?strip:a,e=e0>z?e0:z;weeks=[];for(let w=s;w<=e;w=plus(w,7))weeks.push(w);
- base=weeks.indexOf(a)+(mtop?mtop.f:0);off=weeks.indexOf(strip);$('wks').innerHTML=weeks.map(w=>`<div class="wk">${wkHtml(w)}</div>`).join('')}
 function drawGrid(){
  $('dow').innerHTML=[0,1,2,3,4,5,6].map(n=>(n+ws())%7).map(g=>`<span class="${g?g===6?'sat':'':'sun'}">${W[g]}</span>`).join('');
- title();if(on){if(wk0(org)!==org)showMon(wk0(first(sel)));else fill(true)}else build();setP(P)}
+ title();setP(P);if(!org||wk0(org)!==org)place(P?wk0(first(sel)):strip);else if(!P&&goal===null)place(strip);else fill(true)}
 function fill(again){ // draw only the weeks near the screen
- const m=mon(),rh=RH(),i=Math.floor(m.scrollTop/rh),lo=Math.max(0,i-5),hi=Math.min(MW-1,i+11);
+ const m=mon(),i=Math.floor(m.scrollTop/rhv),lo=Math.max(0,i-5),hi=Math.min(MW-1,i+11);
  for(const[n,el]of filled)if(n<lo||n>hi){el.remove();filled.delete(n)}
  for(let n=lo;n<=hi;n++){let el=filled.get(n);if(el&&!again)continue;if(!el){el=document.createElement('div');el.className='wk';el.style.top=`calc(var(--rh)*${n})`;m.firstElementChild.append(el);filled.set(n,el)}
-  el.innerHTML=wkHtml(plus(org,n*7));fitIn(el,rh)}}
-function showMon(w,f=0,smooth){
- const m=mon(),rh=RH();let n=org&&wk0(org)===org?dif(org,w)/7:-1;
- if(n<8||n>MW-14){org=plus(w,-7*Math.floor(MW/2));n=Math.floor(MW/2);filled.forEach(e=>e.remove());filled.clear();smooth=0}
- $('grid').style.setProperty('--rh',rh+'px');m.firstElementChild.style.height=MW*rh+'px';m.hidden=false;$('wks').style.visibility='hidden';on=1;
- m.scrollTo({top:(n+f)*rh,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'instant'});fill(true)}
-function hideMon(){const m=mon(),x=m.scrollTop/RH(),n=Math.floor(x+.001);mtop={w:plus(org,n*7),f:Math.max(0,x-n)};on=0;m.hidden=true;$('wks').style.visibility='';build();drawAgenda(true)}
+  el.innerHTML=wkHtml(plus(org,n*7));fitIn(el,rhv)}}
+function place(w,smooth){ // put week w in the top row
+ const m=mon();let n=org&&wk0(org)===org?dif(org,w)/7:-1;
+ if(n<8||n>MW-14){n=Math.floor(MW/2);org=plus(w,-7*n);filled.forEach(e=>e.remove());filled.clear();smooth=0}
+ const y=n*rhv,glide=Date.now()-sc<120;clearTimeout(gt);ex=y;
+ if(glide)m.style.overflowY='hidden'; // stops a glide, which would otherwise win over our own scroll
+ smooth=smooth&&Math.abs(m.scrollTop-y)>1&&!matchMedia('(prefers-reduced-motion:reduce)').matches;goal=smooth||glide?y:null;m.scrollTo({top:y,behavior:smooth?'smooth':'instant'});if(!smooth)pos=n;
+ land=()=>{const mine=goal===y;goal=null;m.style.overflowY='';if(held)return;if(mine){if(Math.abs(m.scrollTop-y)>1){m.scrollTo({top:y,behavior:'instant'});pos=n;fill()}}else if(!P)place(strip)};
+ if(goal!==null)gt=setTimeout(land,smooth?1000:150);
+ fill(true)}
 let mf=0,nt=0;
-function onMon(){if(!on)return;cancelAnimationFrame(mf);mf=requestAnimationFrame(()=>{if(!on)return;fill();
- const k=plus(org,Math.floor(mon().scrollTop/RH()+2)*7+3);if(k.slice(0,7)!==sel.slice(0,7)){sel=k.slice(0,7)===now().slice(0,7)?now():first(k);strip=wk0(sel);title();
+function onMon(){if(tab!=='cal'||lost)return;const y=mon().scrollTop;pos=y/rhv;sc=Date.now();
+ if(goal!==null){if(Math.abs(y-goal)<2){clearTimeout(gt);gt=setTimeout(land,100)}}else if(P<1&&!g?.p1&&Math.abs(y-ex)>2)setP(1,true);
+ cancelAnimationFrame(mf);mf=requestAnimationFrame(()=>{fill();if(P<1||goal!==null||Math.abs(mon().scrollTop-ex)<=2)return;ex=-99;
+ const k=plus(org,Math.floor(pos+2)*7+3);if(k.slice(0,7)!==sel.slice(0,7)){sel=k.slice(0,7)===now().slice(0,7)?now():first(k);strip=wk0(sel);title();
   for(const el of filled.values())for(const d of el.querySelectorAll('.d')){d.classList.toggle('out',d.dataset.v.slice(0,7)!==sel.slice(0,7));d.classList.toggle('sel',d.dataset.v===sel)}}
  clearTimeout(nt);nt=setTimeout(need,200)})}
-function apply(p,anim){const s=SH(),f=RH(),rh=s+(f-s)*p,g=$('grid');$('s-cal').classList.toggle('an',!!anim);g.style.setProperty('--rh',rh+'px');g.style.height=2*s+(avail()-2*s)*p+'px';
- $('wks').style.transform=`translateY(${-(off+(base-off)*p)*rh}px)`;return rh}
-function setP(p,anim){
- clearTimeout(mt);if(p<1&&on){hideMon();apply(1);$('grid').offsetHeight}
- P=p;const rh=apply(p,anim);if(p>0&&p<1)return;$('agenda').inert=p===1;
- if(p===1){if(on){const m=mon(),h=m.firstElementChild.offsetHeight/MW;if(Math.abs(h-rh)>.01){const x=m.scrollTop/h;m.firstElementChild.style.height=MW*rh+'px';m.scrollTop=x*rh;fill(true)}}
-  else{fitIn($('wks'),rh);const go=()=>{if(P===1&&!on)showMon(mtop?mtop.w:wk0(first(sel)),mtop?mtop.f:0)};anim?mt=setTimeout(go,220):go()}}
- else{fitIn($('wks'),rh);if(mtop)mt=setTimeout(()=>{if(P===0&&!g){mtop=null;build();setP(0)}},anim?280:0)}}
+function setP(p,anim){ // 0: two weeks and the list, 1: whole month
+ const m=mon(),rh=RH(),was=P;P=p;$('s-cal').classList.toggle('an',!!anim);$('grid').style.height=2*rh+(Math.max(avail(),2*rh)-2*rh)*p+'px';m.style.height=Math.max(avail(),2*rh)+'px';
+ if(rh!==rhv||lost){const f=rh!==rhv&&rhv;rhv=rh;$('grid').style.setProperty('--rh',rh+'px');m.firstElementChild.style.height=MW*rh+'px';if(org){goal=null;m.scrollTo({top:ex=pos*rh,behavior:'instant'});if(f)fill(true)}if(tab==='cal')lost=0}
+ $('agenda').inert=p===1;if(was===1&&p<1)drawAgenda(true)}
 const tkRow=(t,d)=>`<div class="tk${t.done?' dn':''}"><button class="ck" role="checkbox" aria-checked="${!!t.done}" data-a="done" data-v="${esc(t.id)}" aria-label="${esc(t.title)}を完了"></button><button class="b" data-a="task" data-v="${esc(t.id)}">${esc(t.title)}${has1('task',t)}${d&&t.due||t.notes?`<small class="${t.due&&t.due<now()&&!t.done?'late':''}">${d&&t.due?jd(t.due)+' ':''}${esc((t.notes||'').slice(0,60))}</small>`:''}</button></div>`;
 let hits={};
 function drawAgenda(top){
@@ -82,28 +80,27 @@ function drawAgenda(top){
   (diary[k]?`<button class="ev" style="--k:var(--act)" data-a="diary" data-v="${k}"><time>日記</time><u></u><span class="dl">${(diary[k].ph||[]).slice(0,3).map(i=>`<img data-p="${esc(i)}" alt="">`).join('')}<span>${esc(diary[k].title||(diary[k].text||'').slice(0,60)||MO[diary[k].mood]?.[0]||'')}</span></span></button>`:'')+'</div>'}
  box.innerHTML=h;PH.show(box);box.scrollTop=top?0:y}
 const draw=top=>{drawGrid();drawAgenda(top);need()};
-function snap(p){setP(p,true)}
-function pick(k){sel=k;const was=P;if(P>0||dif(strip,k)<0||dif(strip,k)>13)strip=wk0(k);draw(true);if(was>0){$('grid').offsetHeight;snap(0)}}
-const toMonth=k=>{sel=k;strip=wk0(k);if(on){title();showMon(wk0(first(k)),0,true)}else{mtop=null;draw(true)}};
+function snap(p){setP(p,true);place(p?wk0(first(sel)):strip,true)}
+function pick(k){sel=k;const was=P;if(P>0||dif(strip,k)<0||dif(strip,k)>13)strip=wk0(k);draw(true);if(was>0)snap(0)}
+const toMonth=k=>{sel=k;strip=wk0(k);title();place(wk0(first(k)),true);need()};
 function step(n){if(P>.5){const m=first(sel,n);toMonth(m.slice(0,7)===now().slice(0,7)?now():m);return}else{sel=plus(sel,14*n);strip=plus(strip,14*n)}
  draw(true);const g=$('grid');g.style.setProperty('--fx',n*60+'px');g.classList.remove('sl');g.offsetHeight;g.classList.add('sl')}
 // ---- gestures
-let g=null,mute=0;const span=()=>avail()-2*SH();
+let g=null,mute=0;const span=()=>avail()-2*rhv;
 function mv(x,y){const dx=x-g.x,dy=y-g.y;if(!g.ax&&Math.hypot(dx,dy)>8)g.ax=Math.abs(dx)>Math.abs(dy)?'x':'y';
  if(g.ax==='y'&&g.mon){g=null;return}
- // 2-week view: the slightest vertical scroll on the calendar opens the month at once, in either direction
- if(g.ax==='y'&&g.cal){if(!g.op){g.op=1;snap(1)}return g.ax}
+ if(g.ax==='y'&&g.dow){mon().scrollTop=g.st-dy;return g.ax}
  if(g.ax==='y'){const v=y-g.ly;if(v)g.v=v;g.ly=y;setP(Math.min(.999,Math.max(.001,g.p+dy/span())))}g.dx=dx;return g.ax}
-function fin(){if(!g)return;const q=g;g=null;if(!q.ax)return;mute=Date.now();if(q.op)return;
+function fin(){if(!g)return;const q=g;g=null;if(!q.ax)return;mute=Date.now();if(q.dow&&q.ax==='y')return;
  if(q.ax==='x'){if(Math.abs(q.dx)>45)step(q.dx<0?1:-1);return}
  snap(q.v>1?1:q.v<-1?0:P>.35?1:0)}
 for(const id of['grid','dow','hdl']){const el=$(id);
- el.addEventListener('pointerdown',e=>{if(e.button)return;g={x:e.clientX,y:e.clientY,ly:e.clientY,p:P,v:0,dx:0,mon:id==='grid'&&P===1,cal:id!=='hdl'&&P===0}});
+ el.addEventListener('pointerdown',e=>{if(e.button)return;g={x:e.clientX,y:e.clientY,ly:e.clientY,p:P,v:0,dx:0,mon:id==='grid',dow:id==='dow',p1:id==='hdl',st:mon().scrollTop};if(id!=='hdl'){goal=null;mon().style.overflowY=''}held=1});
  el.addEventListener('pointermove',e=>{if(g&&mv(e.clientX,e.clientY)&&!el.hasPointerCapture(e.pointerId))el.setPointerCapture(e.pointerId)});
- el.addEventListener('pointerup',fin);el.addEventListener('pointercancel',fin)}
-let wh=0;mon().addEventListener('scroll',onMon,{passive:true});$('grid').addEventListener('wheel',e=>{const w=Date.now()-wh<600;if(on&&!w)return;e.preventDefault();if(w||P>0||Math.abs(e.deltaY)<8)return;wh=Date.now();snap(1)},{passive:false});
+ for(const t of['pointerup','pointercancel'])el.addEventListener(t,()=>{held=0;fin()})}
+mon().addEventListener('scroll',onMon,{passive:true});mon().addEventListener('wheel',()=>{goal=null},{passive:true});
 const ag=$('agenda');
-ag.addEventListener('touchstart',e=>{if(e.touches.length===1&&ag.scrollTop<=0){const t=e.touches[0];g={x:t.clientX,y:t.clientY,ly:t.clientY,p:P,v:0,dx:0,ag:1}}},{passive:true});
+ag.addEventListener('touchstart',e=>{if(e.touches.length===1&&ag.scrollTop<=0){const t=e.touches[0];g={x:t.clientX,y:t.clientY,ly:t.clientY,p:P,v:0,dx:0,ag:1,p1:1}}},{passive:true});
 ag.addEventListener('touchmove',e=>{if(!g?.ag)return;const t=e.touches[0],dx=t.clientX-g.x,dy=t.clientY-g.y;if(!g.ax&&dy<=0&&Math.abs(dy)>=Math.abs(dx)){g=null;return}if(e.cancelable)e.preventDefault();mv(t.clientX,t.clientY)},{passive:false});
 ag.addEventListener('touchend',fin);ag.addEventListener('touchcancel',fin);
 // ---- Google Calendar
@@ -186,7 +183,7 @@ function drawMore(){const w=cals.filter(c=>canW(c.id)),dc=defCal();
 const stat=()=>PH.stat().then(s=>{if($('pst')&&s.n)$('pst').textContent=`写真 ${s.n}枚（約${Math.max(1,Math.round(s.mb))}MB）`}).catch(()=>{});
 const defCal=()=>{const w=cals.filter(c=>canW(c.id));return(w.find(c=>c.id===prefs.defCal)||w[0])?.id||''};
 function redraw(){if(tab==='cal'){if(!g)draw()}else({task:drawTasks,diary:drawDiary,more:drawMore})[tab]()}
-function go(t){tab=t;for(const x of['cal','task','diary','more'])$('s-'+x).hidden=x!==t;for(const b of document.querySelectorAll('nav [data-a=tab]')){b.classList.toggle('on',b.dataset.v===t);b.toggleAttribute('aria-current',b.dataset.v===t)}redraw()}
+function go(t){if(t!==tab)lost=1;tab=t;for(const x of['cal','task','diary','more'])$('s-'+x).hidden=x!==t;for(const b of document.querySelectorAll('nav [data-a=tab]')){b.classList.toggle('on',b.dataset.v===t);b.toggleAttribute('aria-current',b.dataset.v===t)}redraw()}
 let tt;function toast(m,undo){const t=$('toast');t.hidden=false;t.firstElementChild.textContent=m;const b=t.lastElementChild;b.textContent=undo?'元に戻す':'閉じる';b.onclick=()=>{t.hidden=true;undo?.()};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6000)}
 // ---- sheets
 const dlg=$('dlg'),head=(t,ok='保存')=>`<div class="sh"><button type="button" data-a="close">閉じる</button>${t}${ok?`<button class="btn" id="ok">${ok}</button>`:'<span style="width:64px"></span>'}</div>`,plain=s=>/<[a-z]/i.test(s)?new DOMParser().parseFromString(s.replace(/<br\s*\/?>|<\/p>/gi,'\n'),'text/html').body.textContent:s;

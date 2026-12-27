@@ -36,10 +36,9 @@ section{flex:1;min-height:0;overflow:hidden;padding-top:52px;display:flex;flex-d
 #dow{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:13px;font-weight:700;color:var(--sub);background:var(--bg);line-height:24px;flex:none;touch-action:none}
 .sun{color:var(--sun)!important}.sat{color:var(--sat)!important}
 #grid{overflow:hidden;flex:none;position:relative;touch-action:none;user-select:none;-webkit-user-select:none;cursor:default}
-#wks{will-change:transform}
-#mon{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;-webkit-overflow-scrolling:touch}#mon::-webkit-scrollbar{display:none}#mon>div{position:relative}#mon .wk{position:absolute;left:0;right:0}
+#mon{position:absolute;top:0;left:0;right:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;-webkit-overflow-scrolling:touch}#mon::-webkit-scrollbar{display:none}#mon>div{position:relative}#mon .wk{position:absolute;left:0;right:0}
 .wk{position:relative;height:var(--rh);border-bottom:1px solid var(--line);overflow:hidden}
-.an,.an #wks,.an .wk{transition:height .2s ease-out,transform .2s ease-out}
+.an #grid{transition:height .22s ease-out}
 .wk .days{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr)}
 .d{border-right:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-between;text-align:left;padding:2px 3px 0;font-size:13px;line-height:20px;font-weight:700}
 .d:nth-child(7){border-right:0}
@@ -146,7 +145,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:12px}
 <section id="s-cal">
  <div class="top"><h1 id="ttl"></h1><button data-a="step" data-v="-1" aria-label="前へ"><svg class="i"><path d="M15 5l-7 7 7 7"/></svg></button><button class="td" data-a="today">今日</button><button data-a="step" data-v="1" aria-label="次へ"><svg class="i"><path d="M9 5l7 7-7 7"/></svg></button><button data-a="search" aria-label="検索"><svg class="i"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button></div>
  <div class="note" id="calnote" hidden><span></span><button data-a="refresh">再試行</button></div>
- <div id="dow"></div><div id="grid"><div id="wks"></div><div id="mon" hidden><div></div></div></div>
+ <div id="dow"></div><div id="grid"><div id="mon"><div></div></div></div>
  <button id="hdl" data-a="toggle" aria-label="2週間表示と月表示を切り替え"></button>
  <div class="scr" id="agenda"></div>
 </section>
