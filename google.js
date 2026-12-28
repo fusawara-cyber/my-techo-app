@@ -13,17 +13,26 @@ function login(silent){
  if(silent)q.prompt='none';if(h)q.login_hint=h;location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams(q))}
 {const p=new URLSearchParams(location.hash.slice(1));if(p.has('state')){history.replaceState(null,'',redir);const ok=p.get('state')===sessionStorage.getItem('oauth');sessionStorage.removeItem('oauth');
  if(ok&&p.has('access_token')){const g=(p.get('scope')||'').split(' ');
-  if(SC.every(s=>g.includes(s))){tok={t:p.get('access_token'),exp:Date.now()+(+p.get('expires_in')||3600)*1000};LS.set('token',tok);LS.set('used',1);LS.del('silentAt')}
+  if(SC.every(s=>g.includes(s))){tok={t:p.get('access_token'),exp:Date.now()+(+p.get('expires_in')||3600)*1000};LS.set('token',tok);LS.set('used',1);LS.del('silentAt');LS.del('silentNo')}
   else authErr='カレンダーとToDoの両方の許可が必要です。もう一度ログインし、すべての項目にチェックを入れてください。'}
- else if(ok&&!/^(interaction_required|login_required|consent_required|account_selection_required)$/.test(p.get('error')))authErr=p.get('error')==='access_denied'?'ログインが許可されませんでした。':'ログインできませんでした（'+(p.get('error')||'').slice(0,60)+'）。'}}
+ else if(ok&&(LS.set('silentNo',Date.now()),1)&&!/^(interaction_required|login_required|consent_required|account_selection_required)$/.test(p.get('error')))authErr=p.get('error')==='access_denied'?'ログインが許可されませんでした。':'ログインできませんでした（'+(p.get('error')||'').slice(0,60)+'）。'}}
 // renew quietly while Google still knows the person; at most once every 5 minutes (kept in localStorage: losing it would loop forever)
 const quiet=()=>{if(live()||!cid()||!LS.get('used')||authErr||Math.abs(Date.now()-(LS.get('silentAt')||0))<3e5||!navigator.onLine)return false;login(true);return true};
+// A login lasts one hour. On a computer the window stays in view for longer than that, so renew ahead of time,
+// while nobody is typing or clicking; behind other windows (mouse computers only) at any moment.
+let used0=Date.now(),busyR=0;for(const e of['pointerdown','pointermove','keydown','wheel','touchstart'])addEventListener(e,()=>used0=Date.now(),{passive:true,capture:true});
+const calm=()=>!document.querySelector('dialog[open]')&&!G.busy?.()&&(document.hidden?matchMedia('(hover:hover) and (pointer:fine)').matches:Date.now()-used0>(live()?2e4:3e3));
+async function renew(){if(busyR||!tok&&!LS.get('used')||tok&&tok.exp-Date.now()>6e5||!cid()||authErr||!navigator.onLine||Date.now()-(LS.get('silentAt')||0)<3e5||Date.now()-(LS.get('silentNo')||0)<36e5||!calm())return;
+ busyR=1;try{await fetch('https://www.googleapis.com/',{mode:'no-cors',cache:'no-store'});if(calm()&&!(tok&&tok.exp-Date.now()>6e5))login(true)}catch{}finally{setTimeout(()=>busyR=0,15000)}}
+setInterval(renew,15000);
+// another window of the app logged in, renewed or logged out
+addEventListener('storage',e=>{if(e.key!=='token')return;const was=live();tok=LS.get('token');if(!was&&live())G.onLive?.()});
 async function api(url,{method='GET',q,body}={}){
- if(!live())throw{code:'needs_reauth'};let r;const u=new URL(url);for(const k in q||{})if(q[k]!==undefined&&q[k]!=='')u.searchParams.set(k,q[k]);
- try{r=await fetch(u,{method,cache:'no-store',headers:{Authorization:'Bearer '+tok.t,...(body?{'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)})}catch{throw{code:'offline'}}
+ if(!live())throw{code:'needs_reauth'};let r,sent;const u=new URL(url);for(const k in q||{})if(q[k]!==undefined&&q[k]!=='')u.searchParams.set(k,q[k]);
+ try{r=await fetch(u,{method,cache:'no-store',headers:{Authorization:'Bearer '+(sent=tok.t),...(body?{'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)})}catch{throw{code:'offline'}}
  if(r.ok)return r.status===204?{}:r.json().catch(()=>({}));
  const e=(await r.json().catch(()=>({}))).error||{},why=e.errors?.[0]?.reason||e.details?.[0]?.reason||'';
- if(r.status===401){tok=null;LS.del('token');throw{code:'needs_reauth'}}
+ if(r.status===401){if(tok?.t===sent)tok=null;if(LS.get('token')?.t===sent)LS.del('token');throw{code:'needs_reauth'}}
  if(r.status===429||/rateLimit|quotaExceeded|RATE_LIMIT/i.test(why))throw{code:'rate_limited'};
  if(/accessNotConfigured|SERVICE_DISABLED/.test(why))throw{code:'api_off'};
  throw{code:'tool_error',status:r.status,message:e.message||'HTTP '+r.status}}

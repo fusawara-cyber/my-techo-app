@@ -421,6 +421,7 @@ function start(d={}){if(d.sel){sel=d.sel;strip=d.strip;P=d.P>.5?1:0;tl=d.tl;dm=d
  mcp=G.mcp;openDb();Promise.allSettled([loadCals(),G.loadTasks()]).then(()=>{if(d.sheet&&!dlg.open)open(d.sheet.kind,d.sheet.o,d.sheet.v,d.sheet)});if(!d.sheet){const u=G.photos();if(u.size)PH.clean(u).catch(()=>{})}}
 // while the key is being made in another page, keep the diary or note underneath
 G.save=()=>({tv,tab,sel,strip,P,tl,dm,qa:$('qat').value,sheet:sheet?.kind==='aikey'?stack.at(-1)||null:sheet&&{...sheet,v:vals()}});
+G.busy=()=>!!(g||dr);G.onLive=()=>{G.loadTasks().catch(()=>{});if(cals.length)Promise.all(cals.map(c=>reload(c.id))).then(()=>{err('');redraw()},()=>{});else loadCals()};
 G.onTask=e=>{const n=$('tasknote');n.hidden=!e;if(e){n.firstElementChild.textContent=em(e);n.lastElementChild.textContent=G.live()?'再試行':'ログイン'}if(tab==='more')soon()};
 document.addEventListener('change',async e=>{if(e.target.id!=='rf')return;try{toast('読み込んでいます…');const r=await PH.restore(e.target.files[0],G.restore);sessionStorage.setItem('msg',`${r.n}件と写真${r.photos}枚を読み込みました。`);location.reload()}catch{toast('このファイルは読み込めませんでした。')}});
 const boot=()=>{if(G.live()||G.used()&&G.cid()&&!G.error()){start(G.resume());navigator.storage?.persist?.();const m=sessionStorage.getItem('msg');if(m){sessionStorage.removeItem('msg');toast(m)}}
