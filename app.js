@@ -32,7 +32,7 @@ function bars(w){
  for(const t of [...tasks,...gdue()])if(t.due>=w&&t.due<=end&&!t.done)it.push({a:t.due,b:t.due,s:9e15+(desk&&tmOf(t)?mins0(tmOf(t))-1440:0),t});
  it.sort((x,y)=>(!!y.m-!!x.m)||(!!y.ad-!!x.ad)||x.s-y.s);
  const lane=[],use=Array.from({length:7},()=>[]);let h='';
- for(let n=0;n<7;n++){const k=plus(w,n),s=stamps[k];if(!s)continue;(lane[0]??=[])[n]=1;(lane[1]??=[])[n]=1;h+=`<span class="st" style="left:calc(${n/7*100}% + 1px);width:calc(${100/7}% - 3px)">${s.map(STAMP.svg).join('')}</span>`}
+ for(let n=0;n<7;n++){const k=plus(w,n),s=stamps[k];if(!s)continue;(lane[0]??=[])[n]=1;if(desk)(lane[1]??=[])[n]=1;h+=`<span class="st" style="left:calc(${n/7*100}% + 1px);width:calc(${100/7}% - 3px)">${s.map(STAMP.svg).join('')}</span>`}
  for(const x of it){const i=dif(w,x.a),j=dif(w,x.b);let l=0;while(lane[l]&&lane[l].some((v,n)=>v&&n>=i&&n<=j))l++;
   lane[l]??=[];for(let n=i;n<=j;n++){lane[l][n]=1;use[n].push(l)}
   h+=`<span class="c ${x.t?'t':x.ad||x.m?'f':''} ${x.e?.no?'x':''}" data-l="${l}" ${desk?`data-a="${x.e?'ev':'task'}" data-m="${x.e?'e':'t'}" data-v="${esc(x.e?x.e.cal+'|'+x.e.id:x.t.id)}" title="${esc(x.e?x.e.title:x.t.title)}"`:''} style="${x.e?kst(ecol(x.e)):''};left:calc(${i/7*100}% + 1px);width:calc(${(j-i+1)/7*100}% - 3px);top:${LT()+l*LN()}px">${desk&&x.e&&!x.ad&&!x.m?`<em>${hm(x.s)}</em> `:x.t?tem(x.t):''}${esc(x.e?x.e.title:x.t.title)}</span>`}
