@@ -28,8 +28,24 @@ function clock(part,h,half,mi,mi2){h=+h;let m=half?30:+(mi||mi2||0),amb=false,ne
  else if(part){if(h<12)h+=12}
  else if(h<13){amb=true;if(h>=1&&h<=6)h+=12}
  if(h===24){h=0;next=1}return{m:h*60+m,amb,next}}
-function one(raw,t,min,base){let s=' '+norm(raw)+' ',o={kind:'',title:'',d0:'',d1:'',s:null,e:null,amb:false,loc:'',rep:'',rem:'',raw:raw.trim()},m;const cut=r=>{m=s.match(r);if(m)s=s.slice(0,m.index)+'\u0001'+s.slice(m.index+m[0].length);return m};
- s=s.replace(/(?:えーっと|えーと|えっと|ええと|あのー|そのー|うーんと)[、 ]*/g,'');
+// spoken Japanese -> short words: drops the talk around the point and puts verbs back into the plain form
+const AR={か:'く',が:'ぐ',さ:'す',た:'つ',な:'ぬ',ば:'ぶ',ま:'む',ら:'る',わ:'う'},IR={き:'く',ぎ:'ぐ',し:'す',ち:'つ',に:'ぬ',び:'ぶ',み:'む',り:'る',い:'う'};
+const neg=v=>/し$/.test(v)?v.slice(0,-1)+'する':AR[v.at(-1)]?v.slice(0,-1)+AR[v.at(-1)]:v+'る',pol=v=>/(?:^|[一-龠ァ-ヶーをと])し$/.test(v)&&!/[出話返渡消直貸押探指示]し$/.test(v)?v.slice(0,-1)+'する':/(?:起き|借り|降り|でき|足り|い|着)$/.test(v)&&!/(?:買|会|使|払|洗|習|もら|言|歌|思|手伝)い$/.test(v)?v+'る':IR[v.at(-1)]?v.slice(0,-1)+IR[v.at(-1)]:v+'る';
+const TAIL=[/[、。 ]+$/,/(?:な)?(?:んです|のです|んだ|のだ)(?:けれども|けれど|けど|が|よ|ね|よね)?$/,/(?:なので|ので|けれども|けれど|けど|だから)$/,/(?<=[るたうくすつむぶぐいだ])(?:から|し|よ|ね|よね|かな|かも(?:しれない)?|って|みたい(?:です)?|らしい(?:です)?|そうです|そうだ)$/,/(?:だよね?|だね|ですね?|ですよね?|でした|だった|だ)$/,/と思(?:う|います|ってる|っている|ってます|っています)$/,/(?:という|っていう)(?:予定|用事|話|感じ|こと)?$/,
+ /(?:の|こと)?(?:を|も)?(?:忘れないよう(?:に)?(?:したい|する|して|しないと)?|忘れずに(?:やる|する)?|忘れないで|覚えておいて|覚えといて|覚えておきたい|覚えておく|思い出させて|リマインドして|教えて|お願い(?:します|したい)?|よろしく(?:お願いします)?)$/,/(?:を|に|と)?(?:追加|登録|メモ|記録)?(?:して(?:おいて|おきたい|ほしい|ください|くれる)?|入れて(?:おいて|おきたい|ほしい|ください|くれる)?|しといて|入れといて)$/,
+ /ことに(?:なった|なりました|なってる|なっている|なっています|した|しました)$/,/(?:の)?(?:つもり|予定|用事)(?:が(?:ある|あって|あります|ありまして|入った|入ってる|入っている|入っています|入りました))?$/,/(?:が|も)?(?:あって|ある|あります|ありまして)$/,/が(?:入った|入って|入ってる|入っている|入っています|入ってます|入りました|入る)$/,/(?<=.)(?:のを|ことを|の|に|は|が|を|へ|で|(?<!な[いきく]?|ちゃ)と)$/];
+let duty=false;function tidy(x){let a;x=x.replace(/^(?:[、。 ]|(?:なんか|あと|それで|で、|まあ|ちょっと|とりあえず|一応|また|そろそろ|そういえば|ていうか|の|に|は|が|を|も)(?=.))+/,'').trim();
+ for(let i=0;i<12&&a!==x;i++){a=x;for(const r of TAIL)x=x.replace(r,'');
+  x=x.replace(/^(.*?)な(?:いと(?:いけない|いけません|ダメ|だめ|まずい|ならない)?|きゃ(?:いけない|いけません|ならない|ダメ|だめ)?|くちゃ(?:いけない|ダメ|だめ)?|くては(?:いけない|ならない|いけません)|ければ(?:いけない|ならない|いけません|なりません)?)(?:な)?$/,(m,v)=>{if(!v)return m;duty=true;return neg(v)})
+   .replace(/^(.+?)(?:ておかないと|とかないと)$/,'$1る').replace(/^(.*[ぁ-ん])たい$/,(m,v)=>pol(v)).replace(/^(.+?)(?:ます|ました)$/,(m,v)=>pol(v))}
+ return x.trim()}
+// the last polish of a title: "歯医者に行く" -> "歯医者", "会議をする" -> "会議"
+const brief=(x,ev)=>{x=x.replace(/(?:を)?食べに(?:行く|いく)$/,'').replace(/(?<=[一-龠ァ-ヶーA-Za-z0-9]|迎え)(?<!を.)(?:に|へ)(?:行く|いく|行ってくる|行って|出かける)$/,'').replace(/(?<=..)(?:を)?(?:する|やる)$/,(m,i,a)=>/を/.test(m)||/[一-龠ァ-ヶーせい]$/.test(a.slice(0,i))?'':m);if(ev)x=x.replace(/(?<=.)の予約$/,'').replace(/(?<=さん|くん|君|ちゃん|先生|様)(?:と|に)会う$/,m=>m);return x.trim()};
+const NOPL=/^(?:車|電車|バス|自転車|自動車|徒歩|電話|メール|家族|全員|一人|二人|三人|四人|\d+人|夫婦|皆|自分|英語|日本語|現金|無料|仕事|出張|用事|急|風邪|前半|後半|全部|\d+円|\d+)$/;
+function one(raw,t,min,base){duty=false;let s=' '+norm(raw)+' ',o={kind:'',title:'',d0:'',d1:'',s:null,e:null,amb:false,loc:'',rep:'',rem:'',raw:raw.trim()},m;const cut=r=>{m=s.match(r);if(m)s=s.slice(0,m.index)+'\u0001'+s.slice(m.index+m[0].length);return m};
+ s=s.replace(/(?:えーっと|えーと|えっと|ええと|えー|あのー|そのー|うーんと|うーん)[、 ]*/g,'').replace(/(^|[ 、。にはで])(?:あの|その|なんか|まあ|えと)、/g,'$1').replace(/^ (?:なんか|まあ|あの(?=明|来|今|\d))/,' ');
+ // "3時、いや4時": the later one counts
+ {const no='[、 ]*(?:いや|じゃなくて|じゃなかった|ではなくて|ちがう|違う|違った|間違えた|間違い)[、 ]*',hr='(?:(?:'+AM+'|'+PM+')の?)?\\d{1,2}(?:時(?!間)(?:半|\\d{1,2}分)?|:\\d{2})',dy='(?:(?:今週|来週|再来週)の?)?(?:[日月火水木金土]曜日?|今日|明日|あした|明後日|あさって|(?:\\d{1,2}月)?\\d{1,2}日)';s=s.replace(new RegExp(hr+'(?:から|に|の)?'+no+'(?='+hr+')'),'').replace(new RegExp(dy+'(?:の|に)?'+no+'(?='+dy+')'),'')}
  if(cut(/(?:を|に|の|、| )*(?:予定|カレンダー)(?:に|として|で)?(?:入れ|追加|登録)[^。、]*/))o.kind='event';else if(cut(/(?:を|に|の|、| )*(?:タスク|やること|ToDo|トゥードゥー)(?:(?:に|として|で)(?:入れ|追加|登録)[^。、\u0001]{0,12})? *$/i)||cut(/^ *(?:タスク|やること)(?:で|に|は|、|:| )+/))o.kind='task';else if(cut(/^ *予定(?:で|は|、|:| )+/))o.kind='event';
  cut(/(?:を|に|と|、| )*(?:追加して|登録して|入れて|入れといて|入れておいて|メモして)(?:おいて|ください|ね|くれる|ほしい)*[。 ]*$/);
  if(cut(/(\d{1,3})(分|時間|日)前に?(?:通知|知らせ|お知らせ|リマインド|教え|アラーム)[^、。]*/))o.rem=String(m[1]*{分:1,時間:60,日:1440}[m[2]]);
@@ -51,9 +67,13 @@ function one(raw,t,min,base){let s=' '+norm(raw)+' ',o={kind:'',title:'',d0:'',d
  if(x){o.s=x.m;o.amb=x.amb;let d=o.d0||base||t;if(!o.d0&&!base){if(x.m<=min){if(x.amb&&x.m<600&&x.m+720>min)x.m+=720,o.s=x.m,y&&y.m<=x.m&&(y.m+=720);else if(!x.next)d=add(d,1)}}else if(o.d0===t&&x.amb&&x.m<720&&x.m<=min&&x.m+720>min){o.s=x.m+=720;if(y&&y.m<=x.m)y.m+=720}
   if(x.next)d=add(d,1);o.d0=d;o.e=y&&y.m>x.m?y.m:x.m+60;if(o.d1&&o.d1<=d)o.d1=''}
  // what is left is the title
- let T=s.replace(/までに|(?:の|が)?(?:締め切り|締切|しめきり|期限)(?:は|が|で)?/g,x=>/まで/.test(x)?'':x).replace(/[。]+/g,' ').replace(/\u0001(?:の|に|は|が|を|、|から|で| )*/g,'\u0001').replace(/(?:に|は|、|が| )*\u0001(?= *$)/,'').replace(/\u0001/g,'').replace(/^ *(?:予定|カレンダー|タスク)(?:に|で|は|として)、? */,'').replace(/(?:(?:の)?予定(?:があります|がある|です|だよ|だ)?|があります|がある|が入りました|です|だよ|ですね|お願いします|お願い)[。、 ]*$/,'').replace(/^[、。 をにはがで]+|[、。 をにはがの]+$/g,'').replace(/ +/g,' ').trim();
- if(/^(?:予定|タスク|用事)$/.test(T))T='';o.title=T;
- if(!o.kind)o.kind=due?'task':o.s!==null||o.rep||o.d1?'event':o.d0?(TASK.test(T)?'task':'event'):'task';
+ let T=s.replace(/までに|(?:の|が)?(?:締め切り|締切|しめきり|期限)(?:は|が|で|なので|だから)?/g,'').replace(/[。]+/g,' ').replace(/\u0001(?:の|に|は|が|を|、|から|で| )*/g,'\u0001').replace(/(?:に|は|、|が| )*\u0001(?= *$)/,'').replace(/\u0001/g,'').replace(/^ *(?:予定|カレンダー|タスク)(?:に|で|は|として)、? */,'').replace(/^[、。 をにはがで]+|[、。 をにはがの]+$/g,'').replace(/ +/g,' ').trim();
+ // the first part that means something is the title, what follows is a memo
+ const C=T.split(/(?:(?:なん|ん|の)(?:だけれど|だけど|ですけれども|ですけど|ですが)|だけれど|だけど|ですけど|ますけど|ますが|ですが|なので|ので|けれども|けど|(?<=[るただ])から|がありまして|があって|が入っていて|が入ってて)(?:、|(?=.))/).map(tidy).filter(x=>x&&!/^(?:予定|タスク|用事|カレンダー|お願い|それ|これ)$/.test(x));
+ T=C[0]||'';o.memo=C.slice(1).map(x=>brief(x,0)).join('、');
+ if(!o.kind)o.kind=due?'task':o.s!==null||o.rep||o.d1?'event':duty&&!/(?:行く|いく|会う)$/.test(T)?'task':o.d0?(TASK.test(T)&&!/(?:会議|面談|旅行|飲み会|食事会?|デート|待ち合わせ|打ち合わせ)(?:を)?する$/.test(T)?'task':'event'):'task';
+ if(o.kind==='event'){const pl=T.match(/^(.*?(?:と|、|は)|)([^と、はにで]{1,16})で(?=[^すきもはの])(.+)$/);if(pl&&!NOPL.test(pl[2])&&/^[^ぁ-ん]+(?:の[^ぁ-ん]+)?$/.test(pl[2])){if(!o.loc)o.loc=pl[2];T=pl[1]+pl[3]}}
+ T=brief(T,o.kind==='event');T=T.replace(/^[、 ]+|[、 ]+$/g,'');if(/^(?:予定|タスク|用事)$/.test(T))T='';o.title=T;
  if(o.kind==='event'){o.d0=o.d0||base||t;o.d1=o.s!==null?'':o.d1||o.d0}return o}
 // several things can be said in one go
 // base: the day to use when no day is said (the day picked on the calendar, or the day said just before)
