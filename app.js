@@ -45,7 +45,7 @@ const wd=g=>g===6?' d6':g?'':' d0'; // very light Saturday and Sunday background
 const wkHtml=w=>{const b=bars(w),t=now();return`<div class="days">${[0,1,2,3,4,5,6].map(n=>{const k=plus(w,n),g=D(k).getDay(),ho=hol(k),d=D(k).getDate();return`<button class="d${k.slice(0,7)!==sel.slice(0,7)?' out':''}${k===sel?' sel':''}${k===t?' tdy':''}${wd(g)}" data-a="pick" data-v="${k}" aria-label="${jd(k)} ${ho} ${b.use[n].length}件 ${(stamps[k]||[]).map(STAMP.name).join(' ')}"><b class="${g===0||ho?'sun':g===6?'sat':''}">${d===1?D(k).getMonth()+1+'/1':d}</b><i class="${diary[k]?'dy':''}" data-u="${b.use[n]}"></i></button>`}).join('')}</div>${b.h}`};
 function fitIn(el,rh){const fit=Math.max(1,Math.floor((rh-LT())/LN()));for(const c of el.querySelectorAll('.c'))c.classList.toggle('hid',+c.dataset.l>=fit);
  for(const i of el.querySelectorAll('.d i')){const n=(i.dataset.u?i.dataset.u.split(','):[]).filter(l=>+l>=fit).length;i.textContent=n?'+'+n:''}}
-function title(){const d=D(sel);$('ttl').innerHTML=`<small>${d.getFullYear()}年</small>${d.getMonth()+1}月`}
+function title(){const d=D(sel);$('ttl').innerHTML=`<small>${d.getFullYear()}年</small>${d.getMonth()+1}月`;if(tv===12)$('ttl').textContent=d.getFullYear()+'年'}
 function drawGrid(){
  $('dow').innerHTML=[0,1,2,3,4,5,6].map(n=>(n+ws())%7).map(g=>`<span class="${g?g===6?'sat':'':'sun'}${wd(g)}">${W[g]}</span>`).join('');
  title();setP(P);if(!org||wk0(org)!==org)place(P?wk0(first(sel)):strip);else if(!P&&goal===null)place(strip);else fill(true)}
@@ -86,7 +86,7 @@ function drawAgenda(top){
   ts.map(t=>tkRow(t)).join('')+(es.length||ts.length?'':`<div class="none">予定はありません</div>`)+
   (diary[k]?`<button class="ev" style="--k:var(--act)" data-a="diary" data-v="${k}"><time>日記</time><u></u><span class="dl">${(diary[k].ph||[]).slice(0,3).map(i=>`<img data-p="${esc(i)}" alt="">`).join('')}<span>${esc(diary[k].title||(diary[k].text||'').slice(0,60)||MO[diary[k].mood]?.[0]||'')}</span></span></button>`:'')+'</div>'}
  box.innerHTML=h;PH.show(box);box.scrollTop=top?0:y}
-const draw=top=>{if(tv){title();drawTime()}else{drawGrid();drawAgenda(top)}need();drawSide()};
+const draw=top=>{if(tv){title();tv===12?drawYear():drawTime()}else{drawGrid();drawAgenda(top)}need();drawSide()};
 function drawSide(){if(!desk)return;$('side').innerHTML=cals.length?`<button class="sf" data-a="sidecal" aria-expanded="${!!prefs.calOpen}"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>表示するカレンダー${cals.some(c=>!vis(c.id))?`<small>${cals.filter(c=>!vis(c.id)).length}つ非表示</small>`:''}</button>`+(!prefs.calOpen?[]:cals).map(c=>`<label style="--k:${colr(c.id)}"><input type="checkbox" data-h="${esc(c.id)}" ${vis(c.id)?'checked':''}><span>${esc(c.name)}</span></label>`).join(''):'';for(const b of $('dv').children)b.setAttribute('aria-pressed',+b.dataset.v===tv);
  // tasks waiting for a day; dated ones are on the calendar itself
  const t0=now(),row=t=>`<div class="sk"><button class="ck" role="checkbox" aria-checked="false" data-a="done" data-v="${esc(t.id)}" aria-label="${esc(t.title)}を完了"></button><button class="b" data-a="task" data-v="${esc(t.id)}">${esc(t.title)}${t.due||tmOf(t)?`<small${t.due?'':' class="nd"'}>${t.due?jd(t.due)+' ':''}${tmOf(t)}</small>`:''}</button></div>`,L=tasks.filter(t=>!t.done&&!t.due),O=tasks.filter(t=>!t.done&&t.due&&t.due<t0).sort((a,b)=>a.due<b.due?-1:1),y=$('sidet').scrollTop;
@@ -94,15 +94,30 @@ function drawSide(){if(!desk)return;$('side').innerHTML=cals.length?`<button cla
 function snap(p){setP(p,true);place(p?wk0(first(sel)):strip,true)}
 function pick(k){sel=k;const was=P;if(P>0||dif(strip,k)<0||dif(strip,k)>13)strip=wk0(k);draw(true);if(was>0&&!desk)snap(0)}
 const toMonth=k=>{sel=k;strip=wk0(k);title();place(wk0(first(k)),true);need();if(desk)drawAgenda(true)};
-function step(n){if(tv){sel=plus(sel,tv*n);draw();slideIn($('tg'),n);return}
+function step(n){if(tv===12){sel=first(sel,12*n);if(sel.slice(0,4)===now().slice(0,4))sel=now();draw();slideIn($('yr'),n);return}if(tv){sel=plus(sel,tv*n);draw();slideIn($('tg'),n);return}
  if(P>.5){const m=first(sel,n);toMonth(m.slice(0,7)===now().slice(0,7)?now():m);return}else{sel=plus(sel,14*n);strip=plus(strip,14*n)}
  draw(true);slideIn($('grid'),n)}
 function slideIn(el,n){el.style.setProperty('--fx',n*60+'px');el.classList.remove('sl');el.offsetHeight;el.classList.add('sl')}
 // ---- time views: 1 day, 3 days, 1 week. The usual screen (tv=0) is always the one the app starts with.
-let tv=0,dr=null,tgFresh=0;const HH=52,GW=38,TV=[[0,'いつもの画面','2週間とリスト、月'],[1,'1日','時間の目盛りつき'],[3,'3日','時間の目盛りつき'],[7,'1週間','時間の目盛りつき']];
+let tv=0,dr=null,tgFresh=0;const HH=52,GW=38,TV=[[0,'いつもの画面','2週間とリスト、月'],[1,'1日','時間の目盛りつき'],[3,'3日','時間の目盛りつき'],[7,'1週間','時間の目盛りつき'],[12,'年間','12か月をひと目で']];
 const day0=()=>tv===7?wk0(sel):sel,mid=k=>+new Date(k+'T00:00:00'),longEv=e=>e.ad||e.e-e.s>=864e5,mins=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()},at=(k,m)=>{const d=new Date(k+'T00:00:00');d.setMinutes(m);return+d};
 const moveText=(n,e)=>jd(n.d0)+(e.ad?'':' '+hm(n.s));
-function setView(n){tv=n;P=desk?1:0;$('s-cal').toggleAttribute('data-tv',!!n);$('tg').hidden=!n;$('vb').textContent=n?['','1日','','3日','','','','週'][n]:'表示';$('vb').classList.toggle('on',!!n);if(n){lost=1;tgFresh=1}else strip=wk0(sel);draw(true);if(desk&&!n)place(wk0(first(sel)))}
+function setView(n){tv=n;P=desk?1:0;$('s-cal').toggleAttribute('data-tv',!!n);$('tg').hidden=!n||n===12;$('yr').hidden=n!==12;if(n===12)yrAt=0;$('vb').textContent=n?{1:'1日',3:'3日',7:'週',12:'年'}[n]:'表示';$('vb').classList.toggle('on',!!n);if(n){lost=1;tgFresh=1}else strip=wk0(sel);draw(true);if(desk&&!n)place(wk0(first(sel)))}
+// ---- year view: the darker a day, the more there is on it. Events outside the six watched months are fetched once per visit
+let yrAt=0,yrOf='',yev={},yrBusy=0;
+async function loadYear(){const y=sel.slice(0,4);if(!mcp||!cals.length||!G.live()||yrOf===y&&Date.now()-yrAt<3e5)return;if(yrOf!==y)yev={};yrOf=y;yrAt=Date.now();yrBusy++;let bad;
+ await Promise.all(cals.map(async c=>{try{let t,n=0,l=[];do{const r=(await mcp.callTool(GC,'list_events',{calendarId:c.id,startTime:y+'-01-01T00:00:00',endTime:+y+1+'-01-01T00:00:00',timeZone:TZ,orderBy:'startTime',pageSize:2500,...(t?{pageToken:t}:{})})).payload;l.push(...(r?.events||[]));t=r?.nextPageToken}while(t&&n++<8);
+  if(yrOf===y)yev[c.id]=l.filter(e=>e.status!=='cancelled').map(e=>norm(e,c.id)).filter(Boolean)}catch(e){bad=e}}));
+ yrBusy--;if(bad&&yrOf===y){yrAt=0;err(em(bad))}if(tv===12&&tab==='cal'&&!dr)drawYear(1)}
+function drawYear(done){const y=sel.slice(0,4),t0=now(),a=win,z=win&&first(win,6),N={},H={},add=(k,f)=>{if(k.slice(0,4)===y)f(k)};
+ for(const c of cals){const h=c.id.includes('#holiday@');if(!h&&!vis(c.id))continue;const seen=evs[c.id]&&a,l=[...(yrOf===y?yev[c.id]||[]:[]).filter(e=>!seen||e.d1<a||e.d0>=z),...(evs[c.id]||[])];
+  const ids=new Set();for(const e of l){if(ids.has(e.id)||e.no)continue;ids.add(e.id);if(h){if(/^祝日/.test(e.desc))for(let k=e.d0;k<=e.d1;k=plus(k,1))H[k]=e.title;continue}
+   for(let k=e.d0<y+'-01-01'?y+'-01-01':e.d0,n=0;k<=e.d1&&n++<367;k=plus(k,1))add(k,k=>N[k]=(N[k]||0)+1)}}
+ for(const t of tasks)if(t.due&&!t.done)add(t.due,k=>N[k]=(N[k]||0)+1);
+ let o='';for(let m=1;m<=12;m++){const f=y+'-'+p2(m)+'-01',last=D(plus(first(f,1),-1)).getDate(),pad=(D(f).getDay()-ws()+7)%7;let c='<u></u>'.repeat(pad);
+  for(let d=1;d<=last;d++){const k=y+'-'+p2(m)+'-'+p2(d),g=(pad+d-1+ws())%7,n=N[k]||0;c+=`<span class="yd${n?' n'+(n>4?3:n>2?2:1):''}${k===t0?' tdy':''} ${g===0||H[k]?'sun':g===6?'sat':''}" data-v="${k}"${desk?` title="${jd(k)}${H[k]?' '+esc(H[k]):''}${n?' '+n+'件':''}"`:''}>${d}</span>`}
+  o+=`<button class="ym${f.slice(0,7)===t0.slice(0,7)?' cur':''}" data-a="ymonth" data-v="${f}" aria-label="${y}年${m}月を開く"><b>${m}月</b><span class="yg">${c}</span></button>`}
+ $('yrg').innerHTML=o;$('yrl').innerHTML=yrBusy?'読み込んでいます…':'色が濃いほど、予定が多い日です。<i class="n1"></i>1〜2<i class="n2"></i>3〜4<i class="n3"></i>5〜';if(!done)loadYear()}
 function drawTime(){
  const n=tv,a=day0(),z=plus(a,n-1),days=Array.from({length:n},(_,i)=>plus(a,i)),X=i=>`calc(${GW}px + (100% - ${GW}px)*${i/n})`,WD=c=>`calc((100% - ${GW}px)*${c/n} - 2px)`,evl=all().filter(e=>e.d0<=z&&e.d1>=a);hits={};for(const e of evl)hits[e.cal+'|'+e.id]=e;
  $('tgh').innerHTML=days.map(k=>{const g=D(k).getDay(),ho=hol(k);return`<button data-a="tday" data-v="${k}" class="${k===now()?'tdy':''}${wd(g)}" aria-label="${jd(k)} ${ho}"><small class="${g===0||ho?'sun':g===6?'sat':''}">${W[g]}</small><b class="${g===0||ho?'sun':g===6?'sat':''}">${D(k).getDate()}</b><i>${(stamps[k]||[]).map(STAMP.svg).join('')}</i></button>`}).join('');
@@ -118,7 +133,7 @@ function drawTime(){
   for(const x of l){if(x.y>=end&&grp.length)flush();grp.push(x);end=grp.length===1?x.b:Math.max(end,x.b)}flush();const g=D(k).getDay();if(wd(g))h=`<span class="wb${wd(g)}" style="left:${X(i)};width:calc((100% - ${GW}px)*${1/n})"></span>`+h;if(i)h+=`<span class="tv" style="left:${X(i)}"></span>`});
  $('tgi').innerHTML=h+'<span id="nl" hidden></span>';nowLine();if(dr)dress();
  if(tgFresh&&tab==='cal'){tgFresh=0;$('tgb').scrollTop=(a<=now()&&now()<=z?Math.max(0,mins(Date.now())/60-1.5):8)*HH-6}}
-function nowLine(){const l=$('nl');if(!l||!tv)return;const i=dif(day0(),now());l.hidden=i<0||i>=tv;l.style.cssText=`top:${mins(Date.now())/60*HH}px;left:calc(${GW}px + (100% - ${GW}px)*${i/tv});width:calc((100% - ${GW}px)*${1/tv})`}
+function nowLine(){const l=$('nl');if(!l||!tv||tv===12)return;const i=dif(day0(),now());l.hidden=i<0||i>=tv;l.style.cssText=`top:${mins(Date.now())/60*HH}px;left:calc(${GW}px + (100% - ${GW}px)*${i/tv});width:calc((100% - ${GW}px)*${1/tv})`}
 // ---- moving events: hold and drag (touch) or drag (mouse)
 function spot(x,y){const b=$('tgi').getBoundingClientRect(),c=Math.floor((x-b.left-GW)/((b.width-GW)/tv));return{k:plus(day0(),Math.min(tv-1,Math.max(0,c))),m:(y-b.top)/HH*60}}
 function lift(el,x,y){const ev=el.dataset.m==='e',o=ev?evOf(el.dataset.v):tasks.find(t=>t.id===el.dataset.v);if(!o)return;if(ev&&!canW(o.cal)){toast('このカレンダーは閲覧専用なので、動かせません。');return}
@@ -151,7 +166,7 @@ async function moveTask(t,due){try{await put('tasks',t.id,{...bare(t),due});toas
 // ---- computer only: drag in the month, double-click a day, click an empty hour, keys
 const dayAt=(x,y)=>document.elementsFromPoint(x,y).find(e=>e.classList?.contains('d')&&e.dataset.v);
 // drop target: a day of the month or of the time views; '' = the task list on the left (takes the date off a task)
-const hot=(x,y,ev)=>{const s=$('sidet').getBoundingClientRect();if(!ev&&x<s.right&&y>s.top-30)return['',$('sidet')];if(!tv){const c=dayAt(x,y);return c&&[c.dataset.v,c]}
+const hot=(x,y,ev)=>{const s=$('sidet').getBoundingClientRect();if(!ev&&x<s.right&&y>s.top-30)return['',$('sidet')];if(tv===12){const c=document.elementsFromPoint(x,y).find(e=>e.classList.contains('yd'));return c&&[c.dataset.v,c]}if(!tv){const c=dayAt(x,y);return c&&[c.dataset.v,c]}
  const t=$('tg').getBoundingClientRect();if(x<t.left+GW||x>t.right||y<t.top||y>t.bottom)return;const k=spot(x,y).k;return[k,$('tgh').children[dif(day0(),k)]]};
 function carry(e,el,o,ev,k0){const x=e.clientX,y=e.clientY,clr=()=>document.querySelectorAll('.dp').forEach(b=>b.classList.remove('dp'));e.preventDefault();
  const m=e=>{if(!dr){if(Math.hypot(e.clientX-x,e.clientY-y)<6)return;if(ev&&!canW(o.cal)){off();toast('このカレンダーは閲覧専用なので、動かせません。');return}
@@ -164,7 +179,7 @@ $('sidet').addEventListener('mousedown',e=>{const el=e.target.closest('.b');if(!
 $('mon').addEventListener('click',e=>{if(!desk||e.detail!==2||e.target.closest('[data-m]'))return;const c=dayAt(e.clientX,e.clientY);if(c&&!dlg.open)open('event',evDef(c.dataset.v))});
 $('tgi').addEventListener('click',e=>{if(!desk||e.target.closest('button')||Date.now()-mute<250)return;const p=spot(e.clientX,e.clientY),s=at(p.k,Math.min(1410,Math.max(0,Math.floor(p.m/30)*30)));open('event',{...evDef(p.k),s,e:s+36e5})});
 addEventListener('keydown',e=>{if(!desk||dlg.open||pv.open||dr||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||!$('gate').hidden||e.target.matches?.('input,select,textarea'))return;const k=e.key.toLowerCase(),cal=tab==='cal';
- if(k==='n')A.add();else if(k==='/')A.search();else if(cal&&k==='arrowleft')step(-1);else if(cal&&k==='arrowright')step(1);else if(cal&&k==='t')A.today();else if(cal&&k in{m:0,w:0,d:0})setView({m:0,w:7,d:1}[k]);else return;e.preventDefault()});
+ if(k==='n')A.add();else if(k==='/')A.search();else if(cal&&k==='arrowleft')step(-1);else if(cal&&k==='arrowright')step(1);else if(cal&&k==='t')A.today();else if(cal&&k in{m:0,w:0,d:0,y:0})setView({m:0,w:7,d:1,y:12}[k]);else return;e.preventDefault()});
 mq.addEventListener('change',()=>{const on=tab;setDesk();P=desk?1:0;lost=1;filled.forEach(e=>e.remove());filled.clear();org='';if(on==='cal'&&!g&&!dr)draw(true);else if(on!=='cal')redraw()});
 // ---- gestures
 let g=null,mute=0;const span=()=>avail()-2*rhv;
@@ -385,7 +400,7 @@ async function find(){const q=V('q').trim(),l=q.toLowerCase(),R=$('res'),has=(..
  const T=tasks.filter(t=>has(t.title,t.notes)),K=Object.keys(diary).filter(k=>has(diary[k].title||'',diary[k].text)).sort().reverse(),N=notes.filter(n=>has(n.title,n.text)),r=(a,v,t,s,c)=>`<button class="ev" style="--k:${c};grid-template-columns:5px 1fr" data-a="${a}" data-v="${esc(v)}"><u></u><span>${esc(t)}<small>${esc(s)}</small></span></button>`,sec=(n,x)=>x.length?`<h3 class="gh">${n}</h3>`+x.join(''):'';
  R.innerHTML=(bad?'<p class="err" style="padding:0 16px">一部のカレンダーは検索できませんでした。</p>':'')+(sec('予定',E.slice(0,100).map(e=>r('jump',e.d0,e.title,D(e.d0).getFullYear()+'年'+jd(e.d0)+(e.ad?'':' '+hm(e.s)),ecol(e))))+sec('タスク',T.map(t=>r('task',t.id,t.title,t.due?jd(t.due):'期限なし','var(--act)')))+sec('日記',K.map(k=>r('diary',k,diary[k].title||diary[k].text.slice(0,60)||'写真の日記',jd(k),'var(--act)')))+sec('ノート',N.map(n=>r('note',n.id,n.title||'無題',(n.text||'').slice(0,50),'var(--act)')))||'<div class="emp">見つかりませんでした。</div>')}
 // ---- actions
-const A={sidecal(){patch({calOpen:!prefs.calOpen});drawSide();$('side').querySelector('.sf')?.focus()},tab:v=>v==='cal'&&tab==='cal'&&tv?setView(0):go(v),views(){open('views',{})},setview(v){dlg.close();setView(+v)},tday(v){sel=v;setView(1)},mvok(){const{e,n}=sheet.o;dlg.close();moveEv(e,n)},step:v=>step(+v),today(){if(tv){sel=now();tgFresh=1;return draw()}if(P>.5)return toMonth(now());sel=now();strip=wk0(sel);draw(true)},toggle(){snap(P>.5?0:1)},pick,
+const A={sidecal(){patch({calOpen:!prefs.calOpen});drawSide();$('side').querySelector('.sf')?.focus()},tab:v=>v==='cal'&&tab==='cal'&&tv?setView(0):go(v),views(){open('views',{})},setview(v){dlg.close();setView(+v)},tday(v){sel=v;setView(1)},ymonth(v,b,e){const c=e?.target?.closest?.('.yd'),k=desk&&c?c.dataset.v:v.slice(0,7)===now().slice(0,7)?now():v;sel=k;setView(0);if(!desk)setP(1);toMonth(k)},mvok(){const{e,n}=sheet.o;dlg.close();moveEv(e,n)},step:v=>step(+v),today(){if(tv){sel=now();tgFresh=1;return draw()}if(P>.5)return toMonth(now());sel=now();strip=wk0(sel);draw(true)},toggle(){snap(P>.5?0:1)},pick,
  signin(){const v=$('gcid').value.trim();if(!G.cid()||v){if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)){$('gerr').hidden=false;$('gerr').textContent='クライアント IDの形が正しくありません。「….apps.googleusercontent.com」で終わる値を貼り付けてください。';return}G.setCid(v)}G.login()},
  login(){G.login()},logout(_,b){if(!b.dataset.y){b.dataset.y=1;b.textContent='もう一度押す';return}G.logout()},
  async backup(_,b){if(b.disabled)return;b.disabled=true;b.textContent='準備中…';let blob;try{blob=await PH.backup(G.backup(),G.photos())}catch{toast('書き出せませんでした。');return}finally{b.disabled=false;b.textContent='書き出す'}
@@ -408,7 +423,7 @@ const A={sidecal(){patch({calOpen:!prefs.calOpen});drawSide();$('side').querySel
  theme(v){prefs={...prefs,theme:v};theme();setPref({theme:v});drawMore()},
  async del(_,b){const{kind,o}=sheet;if(kind==='task'&&!b.dataset.y&&(o.shared||G.kids(o.id))){b.dataset.y=1;b.textContent=o.shared?'もう一度押すと、割り当て元のタスクも削除します':'サブタスクがあります。もう一度押すと削除します';return}if(kind==='event'){if(!b.dataset.y){b.dataset.y=1;b.textContent='もう一度押すとGoogleカレンダーから削除します';return}if(b.disabled)return;b.disabled=true;try{await mcp.callTool(GC,'delete_event',{calendarId:o.cal,eventId:o.id});evs[o.cal]=(evs[o.cal]||[]).filter(e=>e.id!==o.id);dlg.close();redraw();toast('予定を削除しました。');reload(o.cal).catch(()=>{})}catch(e){b.disabled=false;fail(em(e))}return}
   try{if(kind==='task')await del('tasks',o.id,bare(o),'タスクを削除しました。');if(kind==='note')await del('notes',o.id,bare(o),'ノートを削除しました。');if(kind==='diary')await del('diary',o.k,diary[o.k],'日記を削除しました。');dlg.close()}catch(e){fail(e?.code?em(e):'削除できませんでした。')}}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||Date.now()-mute<250&&($('s-cal').contains(b)||$('sidet').contains(b)))return;A[b.dataset.a](b.dataset.v,b)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||Date.now()-mute<250&&($('s-cal').contains(b)||$('sidet').contains(b)))return;A[b.dataset.a](b.dataset.v,b,e)});
 dlg.addEventListener('close',()=>{micOff();sheet=null;dlg.innerHTML='';const b=stack.pop();if(b)open(b.kind,b.o,b.v,b)});let dn;dlg.addEventListener('pointerdown',e=>dn=e.target);dlg.addEventListener('click',e=>{if(e.target===dlg&&sheet&&dn===dlg&&(desk||sheet.kind==='search'||e.offsetY<0)){const r=dlg.getBoundingClientRect();if(e.clientY<r.top||desk&&(e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right))dirty()?warn():dlg.close()}});
 $('qa').addEventListener('submit',async e=>{e.preventDefault();const i=$('qat'),t=i.value.trim();if(!t)return;i.value='';try{await put('tasks','',{title:t,due:'',notes:'',list:tl||tlists()[0],done:0,at:Date.now()})}catch{i.value=t;toast('追加できませんでした。')}});
 for(const id of['mbody','side'])$(id).addEventListener('change',e=>{const t=e.target;let o;if(t.dataset.h)o={hidden:{[t.dataset.h]:!t.checked}};else if(t.id==='dc')o={defCal:t.value};else if(t.id==='bar')o={bar:t.checked};else if(t.id==='wst')o={weekStart:+t.value};if(!o)return;
