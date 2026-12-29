@@ -99,7 +99,7 @@ function step(n){if(tv===12){sel=first(sel,12*n);if(sel.slice(0,4)===now().slice
  draw(true);slideIn($('grid'),n)}
 function slideIn(el,n){el.style.setProperty('--fx',n*60+'px');el.classList.remove('sl');el.offsetHeight;el.classList.add('sl')}
 // ---- time views: 1 day, 3 days, 1 week. The usual screen (tv=0) is always the one the app starts with.
-let tv=0,dr=null,tgFresh=0;const HH=52,GW=38,TV=[[0,'いつもの画面','2週間とリスト、月'],[1,'1日','時間の目盛りつき'],[3,'3日','時間の目盛りつき'],[7,'1週間','時間の目盛りつき'],[12,'年間','12か月をひと目で']];
+let tv=0,dr=null,tgFresh=0;const HH=52,GW=38,TV=[[0,'いつもの画面','2週間とリスト、月'],[12,'年間','12か月をひと目で'],[7,'1週間','時間の目盛りつき'],[3,'3日','時間の目盛りつき'],[1,'1日','時間の目盛りつき']];
 const day0=()=>tv===7?wk0(sel):sel,mid=k=>+new Date(k+'T00:00:00'),longEv=e=>e.ad||e.e-e.s>=864e5,mins=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()},at=(k,m)=>{const d=new Date(k+'T00:00:00');d.setMinutes(m);return+d};
 const moveText=(n,e)=>jd(n.d0)+(e.ad?'':' '+hm(n.s));
 function setView(n){tv=n;P=desk?1:0;$('s-cal').toggleAttribute('data-tv',!!n);$('tg').hidden=!n||n===12;$('yr').hidden=n!==12;if(n===12)yrAt=0;$('vb').textContent=n?{1:'1日',3:'3日',7:'週',12:'年'}[n]:'表示';$('vb').classList.toggle('on',!!n);if(n){lost=1;tgFresh=1}else strip=wk0(sel);draw(true);if(desk&&!n)place(wk0(first(sel)))}
