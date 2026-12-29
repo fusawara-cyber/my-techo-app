@@ -97,7 +97,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live()&&
 window.G={mcp,hab,db:{collection:p=>C[p.split('/').pop()],doc:()=>prefs},live,login,quiet,cid,redir,taskAt:0,loadTasks,
  error:()=>authErr,setCid(v){LS.set('clientId',v)},used:()=>!!LS.get('used'),lists:()=>lists.map(l=>l.name),kids:id=>items.filter(x=>x.parent&&x.parent===ids(id)[1]&&x.id.startsWith(ids(id)[0]+'|')).length,
  async addList(n){await api(TB+'users/@me/lists',{method:'POST',body:{title:n}});ver++;await loadTasks()},
- async logout(){const t=tok?.t;for(const k of['token','used','hint'])LS.del(k);tok=null;if(t)await fetch('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'token='+encodeURIComponent(t)}).catch(()=>{});location.reload()},
+ async logout(){const t=tok?.t;for(const k of['token','used','hint','said'])LS.del(k);tok=null;if(t)await fetch('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'token='+encodeURIComponent(t)}).catch(()=>{});location.reload()},
  resume(){const s=sessionStorage.getItem('resume'),d=LS.get('draft');sessionStorage.removeItem('resume');LS.del('draft');try{const r=JSON.parse(s);return!r?.sheet&&d&&Date.now()-d.t<2592e5?d.s:r||{}}catch{return{}}},
  draft(s){try{s?LS.set('draft',{t:Date.now(),s}):LS.del('draft')}catch{}},
  photos(){const o=new Set();for(const k of['diary','notes'])for(const v of Object.values(LS.get('d:'+k)||{}))for(const i of v.ph||[])o.add(i);return o},
