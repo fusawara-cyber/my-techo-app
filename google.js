@@ -59,10 +59,22 @@ const emit=()=>{if(loaded)subs.forEach(f=>f())};
 const conv=(t,l,n)=>({id:l.id+'|'+t.id,title:t.title||'(タイトルなし)',notes:t.notes||'',due:(t.due||'').slice(0,10),done:t.status==='completed'?+new Date(t.completed)||1:0,list:l.name,at:n,parent:t.parent||'',shared:!!t.assignmentInfo});
 const lid=n=>(lists.find(l=>l.name===n)||lists[0])?.id,ids=k=>{const i=k.indexOf('|');return[k.slice(0,i),k.slice(i+1)]};
 async function pages(u,q){const o=[];let p,n=0;do{const r=await api(u,{q:{...q,maxResults:100,pageToken:p}});o.push(...(r.items||[]));p=r.nextPageToken}while(p&&n++<50);return o}
-function loadTasks(){return busy??=(async()=>{try{for(let k=0;k<4;k++){const v=ver,seen={},L=(await pages(TB+'users/@me/lists',{})).map(l=>{let n=l.title||'無題';seen[n]=(seen[n]||0)+1;if(seen[n]>1)n+=` (${seen[n]})`;return{id:l.id,name:n}}),R=[];
+function loadTasks(){return busy??=(async()=>{try{for(let k=0;k<4;k++){const v=ver,seen={},all=await pages(TB+'users/@me/lists',{}),own=all.filter(l=>l.title===HL),X=[],L=all.filter(l=>l.title!==HL).map(l=>{let n=l.title||'無題';seen[n]=(seen[n]||0)+1;if(seen[n]>1)n+=` (${seen[n]})`;return{id:l.id,name:n}}),R=[];
   for(const l of L)R.push(...(await pages(te(l.id),{showCompleted:true,showHidden:true})).filter(t=>!t.deleted).sort((a,b)=>a.position<b.position?-1:1).map((t,n)=>conv(t,l,n)));
-  if(v!==ver)continue;lists=L;items=R;loaded=true;G.taskAt=Date.now();break}G.onTask?.('');emit()}catch(e){G.onTask?.(e);throw e}finally{busy=null}})()}
+  for(const l of own)X.push(...(await pages(te(l.id),{showCompleted:true,showHidden:true})).filter(t=>!t.deleted).sort((a,b)=>a.position<b.position?-1:1).map(t=>hconv(t,l.id)).filter(Boolean));
+  if(v!==ver||pend)continue;lists=L;items=R;hx=X;hl=own[0]?.id||'';loaded=true;G.taskAt=Date.now();break}G.onTask?.('');emit()}catch(e){G.onTask?.(e);throw e}finally{busy=null}})()}
 const rfc=d=>d?d+'T00:00:00.000Z':null;
+// ---- habits and goals: a task list of their own, so the phone and the computer share them
+const HL='習慣と目標（手帳アプリ）';let hx=[],hl='',pend=0,hq=Promise.resolve();
+const hconv=(t,l)=>{const data=HB.parse(t.notes);return data&&{id:l+'|'+t.id,title:t.title||'(名前なし)',due:(t.due||'').slice(0,10),done:t.status==='completed',data}};
+const hbody=(n,o)=>{const b={},s=HB.text(n.data);if(s.length>8000)throw{code:'tool_error',message:'記録が長すぎます'};if(!o||s!==HB.text(o.data))b.notes=s;if(!o||n.title!==o.title)b.title=n.title;if((n.due||'')!==(o?.due||''))b.due=rfc(n.due);if(!!n.done!==!!o?.done)Object.assign(b,n.done?{status:'completed'}:{status:'needsAction',completed:null});return b};
+const inTurn=f=>{const p=hq.then(f);hq=p.catch(()=>{});return p};
+const hab={list:()=>hx,ready:()=>loaded,
+ // the change is made on Google's newest copy, so a day ticked on the other device is not lost
+ change(id,f){const mk=x=>f(structuredClone(x)),old=hx;ver++;pend++;hx=hx.map(x=>x.id===id?mk(x):x);emit();return inTurn(async()=>{const[l,t]=ids(id);try{const r=await api(te(l,t)),o=!r.deleted&&hconv(r,l);if(!o)throw{code:'tool_error',status:404,message:'記録が見つかりません'};
+   const n=mk(o),b=hbody(n,o);if(Object.keys(b).length)await api(te(l,t),{method:'PATCH',body:b});ver++;if(!--pend){hx=hx.map(x=>x.id===id?n:x);emit()}}catch(e){pend--;ver++;if(hx.some(x=>x.id===id))hx=hx.map(x=>x.id===id?old.find(y=>y.id===id)||x:x);emit();loadTasks().catch(()=>{});throw e}})},
+ add(v){return inTurn(async()=>{if(!loaded)await loadTasks();ver++;if(!hl)hl=(await api(TB+'users/@me/lists',{method:'POST',body:{title:HL}})).id;const r=await api(te(hl),{method:'POST',body:hbody(v)});ver++;hx=[...hx,{...v,id:hl+'|'+r.id}];emit()})},
+ del(id){return inTurn(async()=>{const[l,t]=ids(id);ver++;await api(te(l,t),{method:'DELETE'});ver++;hx=hx.filter(x=>x.id!==id);emit()})}};
 async function edit(id,f){let[l,t]=ids(id);const o=items.find(x=>x.id===id);ver++;const b={};
  for(const k of['title','notes'])if(k in f&&f[k]!==o[k])b[k]=f[k];if('due'in f&&f.due!==o.due)b.due=rfc(f.due);
  if('done'in f&&!!f.done!==!!o.done)Object.assign(b,f.done?{status:'completed'}:{status:'needsAction',completed:null});
@@ -82,7 +94,7 @@ const C={tasks:taskCol,diary:loc('diary'),notes:loc('notes'),stamps:loc('stamps'
 let pf;const prefs={onSnapshot(f){pf=()=>f({exists:!!LS.get('d:prefs'),data:()=>LS.get('d:prefs'),metadata:{fromCache:false}});pf()},async set(v){LS.set('d:prefs',v);pf()},async update(v){LS.set('d:prefs',merge(LS.get('d:prefs')||{},v));pf()}};
 const poll=()=>{if(!document.hidden&&live())loadTasks().catch(()=>{})};setInterval(poll,3e5);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live()&&!document.querySelector('dialog[open]'))quiet();else poll()});
-window.G={mcp,db:{collection:p=>C[p.split('/').pop()],doc:()=>prefs},live,login,quiet,cid,redir,taskAt:0,loadTasks,
+window.G={mcp,hab,db:{collection:p=>C[p.split('/').pop()],doc:()=>prefs},live,login,quiet,cid,redir,taskAt:0,loadTasks,
  error:()=>authErr,setCid(v){LS.set('clientId',v)},used:()=>!!LS.get('used'),lists:()=>lists.map(l=>l.name),kids:id=>items.filter(x=>x.parent&&x.parent===ids(id)[1]&&x.id.startsWith(ids(id)[0]+'|')).length,
  async addList(n){await api(TB+'users/@me/lists',{method:'POST',body:{title:n}});ver++;await loadTasks()},
  async logout(){const t=tok?.t;for(const k of['token','used','hint'])LS.del(k);tok=null;if(t)await fetch('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'token='+encodeURIComponent(t)}).catch(()=>{});location.reload()},
