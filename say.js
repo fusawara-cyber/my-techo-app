@@ -61,6 +61,7 @@ function one(raw,t,min,base,day1){duty=false;let s=' '+norm(raw)+' ',o={kind:'',
  // repeats
  if(cut(new RegExp('毎週の?([日月火水木金土])曜日?'+P))){o.rep='WEEKLY';o.d0=add(t,(W.indexOf(m[1])-dow(t)+7)%7)}else if(cut(new RegExp('毎月の?(\\d{1,2})日'+P))){o.rep='MONTHLY';const k=ymd(t.slice(0,4),+t.slice(5,7),+m[1]);const x=addM(t,1);o.d0=k&&k>=t?k:ymd(x.slice(0,4),+x.slice(5),+m[1])}else if(cut(new RegExp('毎(日|週|月|年)'+P)))o.rep={日:'DAILY',週:'WEEKLY',月:'MONTHLY',年:'YEARLY'}[m[1]];else if(cut(new RegExp('毎(朝|晩)'+P))){o.rep='DAILY';s=s.replace('\u0001','\u0001'+m[1])}
  o.said=!!o.d0;
+ o.ex=!!o.kind;
  // days
  const range=/日(?:\([^)]\)|[日月火水木金土]曜日?)?から[^時]*?日(?:\([^)]\))?(?:まで|に|の|、| |$)/.test(s)||/曜日?から[^時]*?曜日?まで/.test(s);
  if(cut(new RegExp('(再来週|来週|今週)?の?土日'+P))){const x=add(t,-((dow(t)+6)%7)+5+(m[1]==='来週'?7:m[1]==='再来週'?14:0));o.d0=x;o.d1=add(x,1)}
