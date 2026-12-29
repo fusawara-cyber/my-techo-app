@@ -158,7 +158,7 @@ input[type=checkbox]:checked{background:var(--ac)}input[type=checkbox]:checked::
 /* nav */
 nav{display:grid;grid-template-columns:1fr 1fr 72px 1fr 1fr;border-top:1px solid var(--line);flex:none;height:62px;background:var(--bg);position:relative;z-index:2}
 nav button{display:grid;justify-items:center;align-content:center;font-size:11px;font-weight:700;color:var(--sub);gap:1px}
-nav .on{color:var(--act)}nav .add{width:54px;height:54px;border-radius:27px;background:var(--ac);color:#fff;margin:-10px auto 0;box-shadow:0 3px 10px #0004}.add svg.i{width:30px;height:30px}
+:root:not([data-desk]) nav>[data-v=cal]{order:5}:root:not([data-desk]) nav>[data-v=task]{order:4}:root:not([data-desk]) nav>.add{order:3}:root:not([data-desk]) nav>[data-v=diary]{order:2}:root:not([data-desk]) nav>[data-v=more]{order:1}nav .on{color:var(--act)}nav .add{width:54px;height:54px;border-radius:27px;background:var(--ac);color:#fff;margin:-10px auto 0;box-shadow:0 3px 10px #0004}.add svg.i{width:30px;height:30px}
 /* sheet */
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:620px;max-height:94%;background:var(--bg);color:var(--ink);border-radius:20px 20px 0 0;overflow-y:auto}
 dialog::backdrop{background:#0007}
